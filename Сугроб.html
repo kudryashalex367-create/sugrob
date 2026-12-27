@@ -46,9 +46,9 @@ sun.shadow.mapSize.set(1024,1024);Object.assign(sun.shadow.camera,{left:-12,righ
 const grad=new T.DataTexture(new Uint8Array([140,140,140,190,190,190,232,232,232]),3,1,T.RGBFormat);
 grad.minFilter=grad.magFilter=T.NearestFilter;grad.needsUpdate=true;
 const mats={};
-const mat=c=>mats[c]||(mats[c]=new T.MeshToonMaterial({color:c,gradientMap:grad}));
+const mat=c=>mats[c]||(mats[c]=Object.assign(new T.MeshToonMaterial({color:c,gradientMap:grad}),{flatShading:true}));
 function mesh(g,c,x=0,y=0,z=0,p=scene){const m=new T.Mesh(g,mat(c));m.position.set(x,y,z);m.castShadow=m.receiveShadow=true;p.add(m);return m}
-const sph=(r,c,x,y,z,p)=>mesh(new T.SphereGeometry(r,24,18),c,x,y,z,p);
+const sph=(r,c,x,y,z,p)=>mesh(new T.IcosahedronGeometry(r,1),c,x,y,z,p);
 const cyl=(a,b,h,c,x,y,z,p,n=14)=>mesh(new T.CylinderGeometry(a,b,h,n),c,x,y,z,p);
 
 const hand=new T.PointLight(0xffb46a,.42,9);scene.add(hand);
@@ -79,9 +79,17 @@ cyl(.65,.65,.1,0x9b6b5c,-2,.85,-7.2);cyl(.1,.2,.85,0x6b463f,-2,.42,-7.2);walls.p
 cyl(.13,.11,.24,0x4f7d70,-1.85,1.02,-7.2);
 cyl(1.3,1.3,.03,0x7a4436,0,0,-8,scene,32);cyl(.85,.85,.04,0xd9a08a,0,0,-8,scene,32);
 const cat=new T.Group();cat.position.set(-.5,.22,-8.8);scene.add(cat);
-sph(.28,0xe9a468,0,0,0,cat).scale.set(1.3,.8,1);sph(.18,0xe9a468,.33,.1,.12,cat);
-[.25,.43].forEach(x=>cyl(0,.07,.13,0xe9a468,x,.29,.12,cat));
-[.28,.4].forEach(x=>sph(.022,0x2a2624,x,.13,.29,cat));
+const catLegs=[],catTail=new T.Group();
+const beast=(r,c,x,y,z,sx,sy,sz,p)=>{const m=sph(r,c,x,y,z,p);m.scale.set(sx,sy,sz);return m};
+{const F=0xbd8456,D=0x93603f,C=0xddd6c8,K=0x2a2624,E=(r,c,x,y,z,sx=1,sy=1,sz=1,p=cat)=>beast(r,c,x,y,z,sx,sy,sz,p);
+ E(.25,F,-.04,0,0,1.3,.95,1);E(.15,C,.18,-.04,0,1,1.05,1.15);
+ [-.2,-.06].forEach(x=>E(.1,D,x,.19,0,.5,.55,1.7));
+ E(.19,F,.29,.18,0,1,.92,1.1);E(.09,C,.43,.11,0,.8,.7,1.3);E(.022,0xb9776a,.505,.14,0);
+ [-1,1].forEach(k=>{E(.028,K,.462,.21,k*.08);const e=cyl(0,.085,.16,F,.27,.37,k*.12,cat,4);e.rotation.x=k*.3});
+ E(.07,D,.33,.34,0,1.3,.35,.5);
+ [[.16,-.12],[.16,.12],[-.22,-.13],[-.22,.13]].forEach(([x,z])=>{const g=new T.Group();g.position.set(x,-.06,z);cat.add(g);catLegs.push(g);cyl(.065,.055,.16,F,0,-.07,0,g,5);E(.065,C,.02,-.15,0,1.2,.65,1,g)});
+ catTail.position.set(-.33,.04,0);cat.add(catTail);
+ cyl(.05,.065,.26,F,-.08,.08,0,catTail,5).rotation.z=.85;cyl(.042,.05,.22,D,-.17,.25,0,catTail,5).rotation.z=.2}
 const book=box(.36,.07,.27,0xa8493c,-2.2,.94,-7.15);box(.32,.02,.23,0xe8e2d2,-2.2,.985,-7.15);
 const fire=new T.PointLight(0xff9a55,1.1,7);fire.position.set(-1.3,1,-8.8);scene.add(fire);
 const lamp=new T.PointLight(0xffd9a0,.5,6);lamp.position.set(.3,2.7,-7.6);scene.add(lamp);
@@ -114,11 +122,11 @@ const lake=(x,z)=>ramp(.66,.74,noise(x*.035+7,z*.035+2))*ramp(16,26,Math.hypot(x
 const path=(x,z)=>roadD(x,z)<1.4;
 function groundY(x,z){const k=ramp(12,24,Math.hypot(x,z+2));if(!k)return 0;const l=ramp(0,.9,lake(x,z)),h=noise(x*.08,z*.08)*4+noise(x*.23,z*.23)*1.4+ramp(.55,.85,noise(x*.02,z*.02+50))*5-2.5;return k*(h*(.35+.65*ramp(2,11,roadD(x,z)))*(1-l)-1.2*l)}
 const inYard=(x,z)=>Math.abs(x)<6&&Math.abs(z)<6;
-const paint=new T.MeshToonMaterial({vertexColors:true,gradientMap:grad}),shine=new T.MeshBasicMaterial({vertexColors:true});
+const paint=Object.assign(new T.MeshToonMaterial({vertexColors:true,gradientMap:grad}),{flatShading:true}),shine=new T.MeshBasicMaterial({vertexColors:true});
 function merge(parts){const P=[],N=[],C=[];parts.forEach(([g,col,x,y,z,rz=0,ry=0])=>{const n=g.index?g.toNonIndexed():g.clone();n.rotateZ(rz);n.rotateY(ry);n.translate(x,y,z);const c=new T.Color(col);
   P.push(...n.attributes.position.array);N.push(...n.attributes.normal.array);for(let i=0;i<n.attributes.position.count;i++)C.push(c.r,c.g,c.b)});
  const out=new T.BufferGeometry();[['position',P],['normal',N],['color',C]].forEach(([k,a])=>out.setAttribute(k,new T.Float32BufferAttribute(a,3)));return out}
-const Bx=(w,h,d)=>new T.BoxGeometry(w,h,d),Cy=(a,b,h,n=8)=>new T.CylinderGeometry(a,b,h,n),Sp=r=>new T.SphereGeometry(r,10,8),Dd=r=>new T.DodecahedronGeometry(r),SNOW=0xbfc6c2;
+const Bx=(w,h,d)=>new T.BoxGeometry(w,h,d),Cy=(a,b,h,n=8)=>new T.CylinderGeometry(a,b,h,n),Sp=r=>new T.IcosahedronGeometry(r,1),Dd=r=>new T.DodecahedronGeometry(r),SNOW=0xbfc6c2;
 function jag(r,h,n,rnd){const g=new T.ConeGeometry(r,h,n,2,true),p=g.attributes.position;for(let i=0;i<p.count;i++)if(p.getY(i)<-h*.45){const k=.82+.3*Math.abs(Math.sin(Math.atan2(p.getZ(i),p.getX(i))*5+rnd));p.setX(i,p.getX(i)*k);p.setZ(i,p.getZ(i)*k);p.setY(i,p.getY(i)-(k-1)*h*.4)}g.computeVertexNormals();return g}
 function limb(a,b,r1,r2,col){const A=new T.Vector3(...a),D=new T.Vector3(...b).sub(A),g=Cy(r2,r1,D.length(),7);
  g.applyMatrix4(new T.Matrix4().makeRotationFromQuaternion(new T.Quaternion().setFromUnitVectors(new T.Vector3(0,1,0),D.clone().normalize())));g.translate(...A.addScaledVector(D,.5).toArray());return[g,col,0,0,0]}
@@ -152,9 +160,9 @@ const rocks=[[Dd(1.1),0x5d696a,0,.6,0],[Dd(.7),0x6b7574,1,.3,.4],[Dd(.5),0x56606
 const reeds=[];for(let i=0;i<9;i++){const x=Math.cos(i*2.4)*.35,z=Math.sin(i*2.4)*.35,h=.7+(i%3)*.25;reeds.push([Cy(.015,.02,h,4),0x9b8a62,x,h/2,z],[Cy(.04,.04,.18,5),0x6b4a36,x,h,z])}
 KINDS.push([merge(dead),.18],[merge(rocks),1.2],[merge(reeds),0],[merge([[Sp(1),SNOW,0,-.75,0],[Sp(.7),SNOW,.8,-.52,.2]]),0]);
 KINDS.push([merge([[Cy(.07,.09,1.5),0x6e5241,0,.75,0],[Bx(.42,.14,.04),0xb8453a,.2,1.3,0],[Sp(.12),SNOW,0,1.52,0]]),.12]);
-const E=(x,y,z,c,px,py,pz,rz=0)=>[new T.SphereGeometry(1,16,12).scale(x,y,z),c,px,py,pz,rz];
-const hare=[E(.19,.19,.27,14605267,0,.24,-.04),E(.17,.17,.15,14605267,0,.29,.11),E(.135,.13,.14,14605267,0,.47,.21),E(.07,.055,.07,14605267,0,.44,.32),E(.022,.018,.018,13212822,0,.46,.39),E(.085,.085,.085,0xf0eee8,0,.28,-.31)];
-[-1,1].forEach(k=>hare.push(E(.038,.17,.025,14605267,k*.085,.69,.17,-k*.22),E(.018,.12,.012,13212822,k*.085,.69,.193,-k*.22),E(.022,.026,.022,2762276,k*.11,.5,.28),E(.085,.13,.15,14605267,k*.13,.17,-.11),E(.055,.04,.14,14605267,k*.14,.04,0),E(.04,.11,.045,14605267,k*.08,.12,.2),E(.047,.03,.075,14605267,k*.08,.03,.23)));
+const E=(x,y,z,c,px,py,pz,rz=0)=>[new T.IcosahedronGeometry(1,1).scale(x,y,z),c,px,py,pz,rz];
+const HW=0xcfd0c9,HP=0xb9877c,hare=[E(.18,.19,.25,HW,0,.25,-.05),E(.14,.13,.15,HW,0,.45,.18),E(.07,.05,.06,0xe4e1d8,0,.42,.3),E(.018,.016,.016,HP,0,.45,.36),E(.08,.08,.08,0xe4e1d8,0,.29,-.3)];
+[-1,1].forEach(k=>hare.push(E(.045,.17,.03,HW,k*.075,.68,.15,-k*.2),E(.022,.12,.012,HP,k*.075,.68,.18,-k*.2),E(.022,.022,.022,0x2a2624,k*.1,.49,.27),E(.08,.11,.14,HW,k*.13,.15,-.1),E(.055,.04,.12,HW,k*.13,.04,.01),E(.045,.11,.045,HW,k*.075,.12,.17),E(.05,.035,.075,HW,k*.075,.035,.2)));
 const hareGeo=merge(hare);
 KINDS.push([merge([limb([0,0,0],[.25,1.95,0],.085,.06,0x232a2b),[new T.ConeGeometry(.3,.22,6),0x232a2b,.29,2.27,0],[Sp(.13),0x18222a,.27,2.08,0]]),.12]);
 const headGeo=new T.SphereGeometry(.17,10,8).translate(.27,2.08,0);
@@ -162,7 +170,7 @@ const haloTex=(()=>{const c=document.createElement('canvas');c.width=c.height=64
  if(r&&r.addColorStop){r.addColorStop(0,'rgba(255,190,100,.8)');r.addColorStop(.3,'rgba(255,170,80,.25)');r.addColorStop(1,'rgba(255,160,70,0)');x.fillStyle=r}x.fillRect(0,0,64,64);return new T.CanvasTexture(c)})();
 const haloMat=new T.PointsMaterial({map:haloTex,size:3.2,transparent:true,depthWrite:false,blending:T.AdditiveBlending});
 let wake=-1,wakeAt=[0,0];const dummy=new T.Object3D();
-let shown='',LAMPS=[],lampG,heads,halo,nLit=0,candle=false,gust=0,friend=false,catT=0;const got=new Set(),ITEMS={1:'звезду с ёлки',4:'красную нитку',5:'свечу из саней'};
+let shown='',LAMPS=[],lampG,heads,halo,nLit=0,candle=false,gust=0,friend=false,catT=0,catI=0;const CATWAY=[[0,-7.4],[0,-5],[0,6],HUB,EA,NE,NO,TOP,[1.6,-142.4]];const got=new Set(),ITEMS={1:'звезду с ёлки',4:'красную нитку',5:'свечу из саней'};
 function light(l){if(l.on)return;l.on=true;dummy.position.set(l.x,l.y,l.z);dummy.rotation.y=l.ry;dummy.scale.setScalar(1);dummy.updateMatrix();heads.setMatrixAt(l.i,dummy.matrix);heads.instanceMatrix.needsUpdate=true;
  halo.attributes.position.setXYZ(nLit,l.x+.27*Math.cos(l.ry),l.y+2.08,l.z-.27*Math.sin(l.ry));halo.attributes.position.needsUpdate=true;halo.setDrawRange(0,++nLit);const m=document.getElementById('msg');if(m.textContent===shown){m.textContent=shown=idle()}}
 function makeLamps(){const first=!lampG;if(!first){scene.remove(lampG);heads.material.dispose();halo.dispose()}lampG=new T.Group();scene.add(lampG);LAMPS=[];nLit=0;
@@ -377,16 +385,16 @@ function notice(p,dt){const a=cam.rotation.y,ahead=(x,z)=>{const u=x-p.x,v=z-p.z
   chunks.forEach(c=>SEEN.forEach(([ks,t])=>{if(wake>=0&&ks[0]===18)return;if(ks.some(k=>c.spots[k].some(q=>ahead(q[0],q[1]))))found.push(t)}));
   if(found.length){const t=found[Math.random()*found.length|0];say(t[Math.random()*t.length|0]);lookT=16+Math.random()*14}else lookT=4}
 }
-function build(){got.clear();candle=false;friend=false;catT=0;cat.rotation.y=0;wake=-1;cat.position.set(-.5,.22,-8.8);[...chunks.keys()].forEach(unload);stream(cam.position,true);read=new Set();lay();makeLamps()}
+function build(){got.clear();candle=false;friend=false;catT=0;catI=0;catLegs.forEach(g=>g.rotation.z=0);cat.rotation.y=0;wake=-1;cat.position.set(-.5,.22,-8.8);[...chunks.keys()].forEach(unload);stream(cam.position,true);read=new Set();lay();makeLamps()}
 build();
 
 // комки и снеговики
 let balls=[],bits=[],held=null;
 const radius=v=>Math.min(.75,Math.cbrt(v*.75/Math.PI));
-const lump=new T.SphereGeometry(1,22,16);{const p=lump.attributes.position,v=new T.Vector3();for(let i=0;i<p.count;i++){v.fromBufferAttribute(p,i);v.multiplyScalar(1+.045*Math.sin(v.x*7+v.y*3)*Math.sin(v.z*8-v.y*5));p.setXYZ(i,v.x,v.y,v.z)}lump.computeVertexNormals()}
+const lump=new T.IcosahedronGeometry(1,2);{const p=lump.attributes.position,v=new T.Vector3();for(let i=0;i<p.count;i++){v.fromBufferAttribute(p,i);v.multiplyScalar(1+.045*Math.sin(v.x*7+v.y*3)*Math.sin(v.z*8-v.y*5));p.setXYZ(i,v.x,v.y,v.z)}lump.computeVertexNormals()}
 function makeBall(x,z,v){const m=mesh(lump,0xd9dbd6,x,groundY(x,z)+.2,z),b={m,v,r:radius(v),vel:new T.Vector3(),under:null,fly:false,deco:null};balls.push(b);return b}
 const remove=b=>{if(held===b)held=null;scene.remove(b.m);if(b.deco)junk(b.deco);balls=balls.filter(o=>o!==b)};
-const puffGeo=new T.SphereGeometry(1,8,6),junk=g=>{scene.remove(g);g.traverse(o=>o.geometry&&o.geometry.dispose())};
+const puffGeo=new T.IcosahedronGeometry(1,0),junk=g=>{scene.remove(g);g.traverse(o=>o.geometry&&o.geometry.dispose())};
 function puff(p,n){for(let i=0;i<n;i++){const s=.05+Math.random()*.06,m=mesh(puffGeo,0xcdd0cc,p.x,p.y,p.z);m.scale.setScalar(s);bits.push({m,s,t:1,v:new T.Vector3(Math.random()*4-2,Math.random()*3,Math.random()*4-2)})}}
 function splat(b){puff(b.m.position,16);deposit(b.m.position.x,b.m.position.z,b.v);drop(b);remove(b)}
 const above=b=>balls.find(o=>o.under===b);
@@ -400,7 +408,7 @@ function decorate(){balls.forEach(b=>{if(b.deco){junk(b.deco);b.deco=null}
  for(let i=-2;i<=2;i++)mesh(new T.DodecahedronGeometry(r*.055),0x2a2624,i*r*.14,-r*.32+i*i*r*.03,r*.95,g);
  if(b.n>1)cyl(0,r*.14,r*.65,0xd9843f,0,0,r*1.22,g).rotation.x=Math.PI/2;
  if(b.n>2&&b.under)[-1,1].forEach(k=>{const u=b.under.r,arm=cyl(.02,.04,u*1.3,0x5d4438,k*u*1.45,-r-u*.55,0,g);arm.rotation.z=-k*1.1;cyl(.012,.018,u*.45,0x5d4438,k*u*1.75,-r-u*.2,0,g).rotation.z=-k*.2});
- if(b.n>3)mesh(new T.TorusGeometry(r*.7,r*.17,10,28),0xa8493c,0,-r*.74,0,g).rotation.x=Math.PI/2})}
+ if(b.n>3)mesh(new T.TorusGeometry(r*.7,r*.17,5,10),0xa8493c,0,-r*.74,0,g).rotation.x=Math.PI/2})}
 
 // управление от первого лица
 const ray=new T.Raycaster(),mid=new T.Vector2(),dir=new T.Vector3(),keys={},el=R.domElement,vel={f:0,r:0},stick={f:0,r:0};
@@ -467,16 +475,18 @@ function walk(dt){const key=(a,b)=>keys[a]||keys[b]?1:0;
   if(!indoors(q)&&b.r<.75){b.v+=len*b.r*.25;b.r=radius(b.v);if(inYard(q.x,q.z))scoop(q.x,q.z,b.r*.8)}
   q.y=groundY(q.x,q.z)+b.r*.9});
  stream(p);sky.position.set(p.x,0,p.z);updatePois(p);lore(p);notice(p,dt);relight(clock.elapsedTime);
-  if(!friend&&balls.some(b=>b.n===4&&b.under&&inYard(b.m.position.x,b.m.position.z))){friend=true;catT=.01;say('Снеговик готов. Теперь дому есть кому ждать, и кот уходит на север')}
-  if(catT){catT+=dt;const c=cat.position,x=catT<4?9:7,z=catT<4?0:14,dx=x-c.x,dz=z-c.z,l=Math.hypot(dx,dz)||1,v=Math.min(l,2.2*dt);c.x+=dx/l*v;c.z+=dz/l*v;c.y=groundY(c.x,c.z)+.25+Math.abs(Math.sin(catT*9))*.07;cat.rotation.y=Math.atan2(-dz,dx);
-   if(catT>10){catT=0;c.set(1.6,groundY(1.6,-142.4)+.25,-142.4);cat.rotation.y=0}}if(candle&&(keys.ShiftLeft||keys.ShiftRight)&&Math.hypot(vel.f,vel.r)>5){if((gust+=dt)>1.5){candle=false;gust=0;say('Свечу задуло. Вернись к горящему огню')}}else gust=0;
+  if(!friend&&balls.some(b=>b.n===4&&b.under&&inYard(b.m.position.x,b.m.position.z))){friend=true;catI=cat.position.z>-6?2:0;catT=.01;say('Снеговик готов. Теперь дому есть кому ждать, и кот уходит на север')}
+  if(catT){catT+=dt;const c=cat.position,w=CATWAY[catI];let swing=0;
+   if(w){const dx=w[0]-c.x,dz=w[1]-c.z,l=Math.hypot(dx,dz)||1,v=Math.min(l,2.6*dt);c.x+=dx/l*v;c.z+=dz/l*v;c.y=groundY(c.x,c.z)+.25+(inYard(c.x,c.z)?Math.max(0,H[Math.round((c.x+6)/W*NX)+Math.round((c.z+6)/D*NZ)*(NX+1)]-.04):0)+Math.abs(Math.sin(catT*9))*.04;cat.rotation.y=Math.atan2(-dz,dx);swing=Math.sin(catT*9)*.55;if(l<.2)catI++}else cat.rotation.y=0;
+   catLegs.forEach((g,i)=>g.rotation.z=i===0||i===3?swing:-swing)}
+  catTail.rotation.x=Math.sin(clock.elapsedTime*1.7)*.25;if(candle&&(keys.ShiftLeft||keys.ShiftRight)&&Math.hypot(vel.f,vel.r)>5){if((gust+=dt)>1.5){candle=false;gust=0;say('Свечу задуло. Вернись к горящему огню')}}else gust=0;
   hand.intensity=candle?.85+Math.sin(clock.elapsedTime*13)*.05:.25;hand.position.set(p.x,p.y-.6,p.z);
  hares.forEach(h=>{const m=h.m,x=m.position.x-p.x,z=m.position.z-p.z,scared=Math.hypot(x,z)<6;h.t-=dt;
   if(scared){h.a=Math.atan2(x,z);h.t=1}else if(h.t<-3){h.a=Math.random()*6.3;h.t=1.2}
   if(h.t>0){const s=(scared?5:1.6)*dt,nx=m.position.x+Math.sin(h.a)*s,nz=m.position.z+Math.cos(h.a)*s;if(!blocked(nx,nz,.2)){m.position.x=nx;m.position.z=nz}else h.a+=2;m.rotation.y=h.a}
   m.position.y=groundY(m.position.x,m.position.z)+(h.t>0?Math.abs(Math.sin(h.t*10))*.25:0)});
  const v=Math.hypot(vel.f,vel.r);step+=v*dt*2.3;p.y=groundY(p.x,p.z)+2.2+Math.sin(step)*.03*Math.min(1,v/3);
- const open=Math.hypot(p.x,p.z+6)<2.3?-1.8:0;door.rotation.y+=(-open-door.rotation.y)*Math.min(1,dt*7);
+ const open=Math.hypot(p.x,p.z+6)<2.3||catT&&Math.hypot(cat.position.x,cat.position.z+6)<1.3?-1.8:0;door.rotation.y+=(-open-door.rotation.y)*Math.min(1,dt*7);
  flames.forEach((m,i)=>m.scale.y=1+Math.sin(clock.elapsedTime*9+i*2)*.25);fire.intensity=1.1+Math.sin(clock.elapsedTime*11)*.12;
  cat.scale.y=1+Math.sin(clock.elapsedTime*2)*.04;hint();
  balls.slice().forEach(b=>{if(b!==held&&!b.fly&&Math.hypot(b.m.position.x+1.4,b.m.position.z+9.4)<1.4){b.v*=1-dt*.25;b.r=radius(b.v);if(!b.under)b.m.position.y=groundY(b.m.position.x,b.m.position.z)+b.r*.9;if(b.r<.12){drop(b);remove(b);decorate();say('Растаял у камина')}}});
