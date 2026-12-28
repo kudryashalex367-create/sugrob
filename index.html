@@ -29,11 +29,25 @@ u{position:absolute;left:31px;top:31px;width:46px;height:46px;border-radius:50%;
 nav em{font-style:normal;color:var(--ink);background:var(--paper);border:2px solid #fbf2e655;border-radius:18px;padding:6px 15px}
 kbd{font:inherit;font-size:14px;border:1px solid #fbf2e677;border-bottom-width:3px;border-radius:8px;padding:0 7px;margin-left:10px}
 @media(pointer:coarse){nav em,kbd{display:none}}
+#hud{position:fixed;top:calc(env(safe-area-inset-top,0px) + 12px);left:calc(env(safe-area-inset-left,0px) + 12px);pointer-events:none;z-index:5}
+#items{display:flex;align-items:center;gap:8px;padding:7px 12px;border-radius:18px;background:var(--paper);border:2px solid #fbf2e655}
+#items .slot{width:24px;height:24px;display:grid;place-items:center;color:var(--ink);opacity:.3;transition:opacity .25s,color .25s,transform .25s}
+#items .slot svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+#items .slot.got{opacity:1;color:var(--ink);transform:scale(1.08)}
+#items .slot[data-item="1"].got{color:#ffe39a}
+#items .slot[data-item="4"].got{color:#ff7a66}
+#items .slot[data-item="5"].got{color:#ffb85a}
+@media(pointer:fine){#take,#throw{display:none}}
 </style></head><body>
 <header><h1>Сугроб</h1><p id="msg">Смотритель ушёл и не вернулся. Дом всё ещё тёплый</p></header>
+<div id="hud"><div id="items" aria-label="Предметы для круга">
+<span class="slot" data-item="1" title="Звезда"><svg viewBox="0 0 24 24"><path d="M12 2.7l2.8 5.8 6.4.9-4.6 4.5 1.1 6.3L12 17.2 6.3 20.2l1.1-6.3L2.8 9.4l6.4-.9z"/></svg></span>
+<span class="slot" data-item="4" title="Красная нитка"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M6 8.5c4 2 8 2 12 0M5.5 13c4 2 9 2 13 0M8.5 18.5c2-3 5-4.5 9-4.5"/></svg></span>
+<span class="slot" data-item="5" title="Долгая свеча"><svg viewBox="0 0 24 24"><path d="M9 9.5h6V21H9z"/><path d="M12 3c1.8 2.2 2.3 3.7 1.6 5-.5.9-1.4 1.2-2.2 1-.9-.2-1.4-1-1.3-1.8.1-1.3.8-2.6 1.9-4.2z"/></svg></span>
+</div></div>
 <i></i><b id="hint" hidden></b>
 <div id="joy"><u></u></div>
-<nav><em>Ходить<kbd>WASD</kbd></em><em>Бежать<kbd>Shift</kbd></em><em>Украсить голову<kbd>клик</kbd></em><em>Отпустить мышь<kbd>Esc</kbd></em><button id="mute">Звук<kbd>M</kbd></button><button id="take">Взять / положить<kbd>E</kbd></button><button id="throw">Бросить<kbd>F</kbd></button><button id="clear">Смести всё<kbd>C</kbd></button><button id="new">Заново<kbd>N</kbd></button></nav>
+<nav><button id="mute">Звук<kbd>M</kbd></button><button id="take">Взять / положить<kbd>E</kbd></button><button id="throw">Бросить<kbd>F</kbd></button><button id="clear">Смести всё<kbd>C</kbd></button><button id="new">Заново<kbd>N</kbd></button></nav>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
 const T=THREE, R=new T.WebGLRenderer({antialias:true,alpha:true});
@@ -174,7 +188,16 @@ const haloTex=(()=>{const c=document.createElement('canvas');c.width=c.height=64
  if(r&&r.addColorStop){r.addColorStop(0,'rgba(255,190,100,.8)');r.addColorStop(.3,'rgba(255,170,80,.25)');r.addColorStop(1,'rgba(255,160,70,0)');x.fillStyle=r}x.fillRect(0,0,64,64);return new T.CanvasTexture(c)})();
 const haloMat=new T.PointsMaterial({map:haloTex,size:3.2,transparent:true,depthWrite:false,blending:T.AdditiveBlending});
 let wake=-1,wakeAt=[0,0];const dummy=new T.Object3D();
-let shown='',LAMPS=[],lampG,heads,halo,nLit=0,candle=false,gust=0,friend=false,catT=0,catI=0;const CATWAY=[[0,-7.4],[0,-5],[0,6],HUB,EA,NE,NO,TOP,[1.6,-142.4]];const got=new Set(),ITEMS={1:'звезду с ёлки',4:'красную нитку',5:'долгую свечу'};
+let shown='',LAMPS=[],lampG,heads,halo,nLit=0,candle=false,gust=0,friend=false,catT=0,catI=0;const CATWAY=[[0,-7.4],[0,-5],[0,6],HUB,EA,NE,NO,TOP,[1.6,-142.4]];const got=new Set(),story=new Set(),poiState=new Map(),ITEMS={1:'звезду с ёлки',4:'красную нитку',5:'долгую свечу'};
+const pkey=(x,z)=>x+','+z;
+const pget=(x,z,k,d)=>{const s=poiState.get(pkey(x,z));return s&&k in s?s[k]:d};
+const pset=(x,z,k,v)=>{let s=poiState.get(pkey(x,z));if(!s)poiState.set(pkey(x,z),s={});s[k]=v};
+const slotEls=[...document.querySelectorAll('#items .slot')];
+function snowHead(o){const hx=o.x-2,hz=o.z-2.4,hy=groundY(hx,hz)-.05+1.65,p=o.g;
+ mesh(new T.SphereGeometry(.26,14,10),SNOW,hx,hy,hz,p);
+ const c=mesh(new T.ConeGeometry(.06,.3,8),0xd9843f,hx+.34,hy+.02,hz,p);c.rotation.z=-Math.PI/2;
+ [-.09,.09].forEach(k=>mesh(new T.DodecahedronGeometry(.028),0x2a2624,hx+.22,hy+.06,hz+k,p));
+ mesh(new T.CylinderGeometry(.17,.17,.24),0xa8493c,hx,hy+.33,hz,p)}
 function light(l){if(l.on)return;l.on=true;dummy.position.set(l.x,l.y,l.z);dummy.rotation.y=l.ry;dummy.scale.setScalar(1);dummy.updateMatrix();heads.setMatrixAt(l.i,dummy.matrix);heads.instanceMatrix.needsUpdate=true;
  halo.attributes.position.setXYZ(nLit,l.x+.27*Math.cos(l.ry),l.y+2.08,l.z-.27*Math.sin(l.ry));halo.attributes.position.needsUpdate=true;halo.setDrawRange(0,++nLit);const m=document.getElementById('msg');if(m.textContent===shown){m.textContent=shown=idle()}}
 function makeLamps(){const first=!lampG;if(!first){scene.remove(lampG);heads.material.dispose();halo.dispose()}lampG=new T.Group();scene.add(lampG);LAMPS=[];nLit=0;
@@ -194,7 +217,13 @@ function relight(t){if(wake>=0)LAMPS.forEach(l=>{if(Math.hypot(l.x-wakeAt[0],l.z
 function usable(){const p=cam.position,d=(x,z)=>Math.hypot(p.x-x,p.z-z);
  if(!candle&&(indoors(p)&&d(-1.4,-9.4)<2.2||LAMPS.some(l=>l.on&&d(l.x,l.z)<2.8)))return['зажечь свечу',()=>{candle=true;chime(880);say('Свеча горит. Неси бережно: бегом её задует')}];
  const l=candle&&LAMPS.find(l=>!l.on&&d(l.x,l.z)<2.8);if(l)return['зажечь фонарь',()=>{light(l);sfx('cloth',.4,.7,2000);chime(587,880);say(LIT[Math.min(LIT.length-1,Math.max(0,nLit-3))]+' ('+nLit+' из '+LAMPS.length+')')}];
- const o=pois.find(o=>ITEMS[o.type]&&!got.has(o.type)&&d(o.x,o.z)<4.5);if(o)return['взять '+ITEMS[o.type],()=>{got.add(o.type);sfx('cloth',.6);chime(659,988);if(!friend)cat.position.set(1.5,.25,-5.3);say('Теперь у тебя есть '+ITEMS[o.type].replace('звезду','звезда').replace('красную нитку','красная нитка').replace('долгую свечу','долгая свеча')+'. Для круга: '+got.size+' из 3')}]}
+ const camp=pois.find(o=>o.type===0&&!o.page&&held&&held.r>=.42&&d(o.x,o.z)<5.5);
+ if(camp)return['накатать снежное сиденье',()=>{camp.page=true;pset(camp.x,camp.z,'page',true);camp.seat.visible=true;remove(held);held=null;decorate();sfx('thud',.35,.9,1200);puff(new T.Vector3(camp.x,groundY(camp.x,camp.z)+.35,camp.z+2.1),12);getStory('camp','Страница из тетради: «Сегодня А. снова ушла к кругу. Я обещал зажечь все фонари к её возвращению. Оставил свечи в санях»')},1];
+ const snow=pois.find(o=>o.type===6&&!o.headDone&&d(o.x,o.z)<5&&held&&held.r>=.13&&held.r<.55);
+ if(snow)return['слепить голову снеговику',()=>{snow.headDone=true;pset(snow.x,snow.z,'headDone',true);snowHead(snow);const hx=snow.x-2,hz=snow.z-2.4;remove(held);held=null;decorate();sfx('thud',.35,.9,1200);puff(new T.Vector3(hx,groundY(hx,hz)+1.7,hz),10);getStory('snowmen','Кусок истории: в шляпе записка «Мы лепили их с А. каждую зиму. Шестой всегда ждал её с севера»')},1];
+ const sled=pois.find(o=>o.type===5&&o.dig<3&&d(o.x,o.z)<4.5);
+ if(sled)return['раскопать сани',()=>{sled.dig++;pset(sled.x,sled.z,'dig',sled.dig);sfx('cloth',.55,.9,1800);puff(new T.Vector3(sled.x,groundY(sled.x,sled.z)+.45,sled.z),12);sled.mound.scale.multiplyScalar(.72);if(sled.dig>=3){sled.mound.visible=false;sfx('thud',.35,.9,1200);chime(659,880);say('Сани раскопаны. В мешке — долгая свеча')}else say('Снег уходит из-под рук. Ещё немного ('+sled.dig+' из 3)')}];
+ const o=pois.find(o=>ITEMS[o.type]&&!got.has(o.type)&&d(o.x,o.z)<4.5&&(o.type!==1||o.starDown)&&(o.type!==4||o.threadDown)&&(o.type!==5||o.dig>=3));if(o)return['взять '+ITEMS[o.type],()=>{got.add(o.type);sfx('cloth',.6);chime(659,988);if(!friend)cat.position.set(1.5,.25,-5.3);say('Теперь у тебя есть '+ITEMS[o.type].replace('звезду','звезда').replace('красную нитку','красная нитка').replace('долгую свечу','долгая свеча')+'. Для круга: '+got.size+' из 3')}]}
 // редкие находки: одна на квадрат 4×4 куска
 let pois=[];const glowMat={};
 function lit3(m,c){m.material=glowMat[c]||(glowMat[c]=new T.MeshBasicMaterial({color:c,fog:false}));m.castShadow=false;return m}
@@ -220,26 +249,37 @@ function makePoi(type,x,z,parent,solid){const g=new T.Group(),o={type,x,z,g,ligh
   [[-3,-1,.5],[2.6,-2,-.6]].forEach(([a,b,r],i)=>{const t=add(new T.ConeGeometry(1.5,1.8,4),i?0x4f7560:0xa8593c,a,.9,b);t.rotation.y=r;wall(a,b,.9);lit3(add(new T.ConeGeometry(.4,.8,3),0,a,.4,b+1),0xffcf7a)});
   for(let i=0;i<8;i++)add(new T.DodecahedronGeometry(.18),0x66706e,Math.cos(i*.785)*.6,.1,Math.sin(i*.785)*.6);
   o.lights=[-.2,0,.2].map((a,i)=>lit3(add(new T.ConeGeometry(.18,.8,8),0,a,.45,0),i===1?0xffd58f:0xee8a45));wall(0,0,.5);add(new T.BoxGeometry(.4,.07,.3),0xe8e2d2,1.6,.52,.9);
-  [[-1.6,.9],[1.6,.9]].forEach(([a,b])=>{add(new T.CylinderGeometry(.22,.22,1.3,10),0x6e5241,a,.25,b).rotation.z=Math.PI/2})}
+  [[-1.6,.9],[1.6,.9]].forEach(([a,b])=>{add(new T.CylinderGeometry(.22,.22,1.3,10),0x6e5241,a,.25,b).rotation.z=Math.PI/2});
+  o.page=pget(x,z,'page',false);o.seat=add(Sp(1),SNOW,0,.22,2.1);o.seat.scale.set(1.05,.42,.72);o.seat.visible=o.page}
  if(type===1){ // ёлка с подарками
   for(let i=0;i<6;i++)add(new T.ConeGeometry(2.6-i*.36,1.5,14),i%2?0x3d6450:0x335644,0,1.2+i*.85,0);wall(0,0,1.4);
   for(let i=0;i<40;i++){const h=.8+i*.13,r=2.4*(1-h/6.4),a=i*1.9;o.lights.push(lit3(add(new T.SphereGeometry(.09,8,6),0,Math.cos(a)*r,h,Math.sin(a)*r),[0xffcf7a,0xe0604f,0x8fd0c0][i%3]))}
   o.star=o.item=lit3(add(starGeo(),0,0,6.65,0),0xffe39a);
+  o.starTopY=o.star.position.y;o.starTarget={x:x+1.2,z:z+.35};o.starBaseY=groundY(x+1.2,z+.35)+.45;
+  o.starDown=pget(x,z,'starDown',false);if(o.starDown)o.star.position.set(o.starTarget.x,o.starBaseY,o.starTarget.z);
   for(let i=0;i<5;i++){const a=i*1.26+.3,m=add(new T.BoxGeometry(.55,.45,.55),[0xa8493c,0x4f7d70,0xd9a44a][i%3],Math.cos(a)*2.7,.22,Math.sin(a)*2.7);mesh(new T.BoxGeometry(.57,.47,.1),0xe8e2d2,0,0,0,m);o.gifts.push(m);m.visible=!opened.has(x+','+z+','+i)}}
  if(type===2){ // каменный круг
   for(let i=0;i<8;i++){const a=i*.785,A=Math.cos(a)*3.4,B=Math.sin(a)*3.4,h=2.2+(i%3)*.4,m=add(stoneGeo(h,i),[0x7b8587,0x6f7a7d,0x848c8a][i%3],A,1,B);m.rotation.y=-a+1.57;wall(A,B,.4);
     mesh(new T.DodecahedronGeometry(.4),SNOW,0,h/2-.02,.02,m).scale.set(1,.4,.75);mesh(new T.DodecahedronGeometry(.45),SNOW,(i%2?.25:-.25),h*-.5+.25,.1,m).scale.set(1.2,.45,1);
     o.lights.push(lit3(mesh(runeGeo(i),0x2f4a4e,0,.1,-.29,m),0x2f4a4e))}
-   add(new T.CylinderGeometry(1,1.2,.3,12),0x6b7574,0,0,0);o.core=lit3(add(new T.OctahedronGeometry(.35),0,0,3.6,0),0x8fe0d0)}
+   add(new T.CylinderGeometry(1,1.2,.3,12),0x6b7574,0,0,0);o.core=lit3(add(new T.OctahedronGeometry(.35),0,0,3.6,0),0x8fe0d0);o.on=pget(x,z,'on',false)}
    const box=(w,h,d,c,a,y,b)=>add(new T.BoxGeometry(w,h,d),c,a,y,b),lamp=(a,y,b)=>lit3(add(new T.SphereGeometry(.16,10,8),0,a,y,b),0xffcf7a);
   if(type===3){for(let i=0;i<12;i++){const a=i*.524;add(new T.DodecahedronGeometry(.34),i%2?0x6f7a7d:0x848c8a,Math.cos(a),.3,Math.sin(a))}
-   [-1.1,1.1].forEach(a=>box(.14,2.2,.14,0x5d4438,a,1.1,0));add(new T.ConeGeometry(1.7,.8,4),SNOW,0,2.5,0).rotation.y=.785;box(.3,.3,.3,0x6e5241,0,1.4,0);lamp(1.1,1.7,.2);wall(0,0,1.2)}
+   [-1.1,1.1].forEach(a=>box(.14,2.2,.14,0x5d4438,a,1.1,0));add(new T.ConeGeometry(1.7,.8,4),SNOW,0,2.5,0).rotation.y=.785;box(.3,.3,.3,0x6e5241,0,1.4,0);lamp(1.1,1.7,.2);wall(0,0,1.2);
+   o.wish=pget(x,z,'wish',false);o.note=add(new T.BoxGeometry(.3,.03,.22),0xf1e6c8,.55,1.12,.55);o.note.rotation.y=.4;o.note.visible=o.wish}
   if(type===4){[-1.6,1.6].forEach(a=>{box(.18,3,.18,0x5d4438,a,1.5,0);wall(a,0,.15)});box(3.5,.18,.18,0x5d4438,0,3,0);
-   const w=o.swing=new T.Group();w.position.set(x,Y(0,0)+3,z);g.add(w);[-.4,.4].forEach(a=>mesh(Cy(.02,.02,2.2),0xc2b8a0,a,-1.1,0,w));mesh(Bx(1,.1,.4),0xa8593c,0,-2.2,0,w);o.item=mesh(Sp(.2),0xa8493c,.2,-2,0,w)}
+   const w=o.swing=new T.Group();w.position.set(x,Y(0,0)+3,z);g.add(w);[-.4,.4].forEach(a=>mesh(Cy(.02,.02,2.2),0xc2b8a0,a,-1.1,0,w));mesh(Bx(1,.1,.4),0xa8593c,0,-2.2,0,w);
+   o.swingItem=mesh(Sp(.2),0xa8493c,.2,-2,0,w);o.threadDown=pget(x,z,'threadDown',false);
+   o.item=mesh(Sp(.2),0xa8493c,x+.9,groundY(x+.9,z+.8)+.22,z+.8,g);o.threadTo=o.item.position.clone();o.threadFrom=new T.Vector3(x+.2,Y(0,0)+.85,z);
+   o.item.position.copy(o.threadFrom);o.item.visible=false;o.swingItem.visible=!o.threadDown&&!got.has(4);if(o.threadDown)o.item.position.copy(o.threadTo)}
   if(type===5){[-.55,.55].forEach(a=>{box(.1,.1,2.6,0x5d4438,a,.1,0);box(.1,.4,.1,0x5d4438,a,.3,-.7);box(.1,.4,.1,0x5d4438,a,.3,.7)});box(1.3,.12,2,0xa8593c,0,.55,0);
-   box(.7,.5,.6,0x6e5241,0,.85,-.5);box(.9,.3,.6,0x4f7d70,0,.75,.4);box(.08,1.4,.08,0x2f3534,.6,1.2,.9);lamp(.6,2,.9);o.item=add(Cy(.09,.09,.55),0xf1e6c8,-.15,1.18,.4);lit3(mesh(Sp(.07),0,0,.36,0,o.item),0xffb85a);wall(0,0,1)}
-  if(type===6){for(let i=0;i<6;i++){const a=i%2?2:-2,b=(i>>1)*2.4-2.4;[[.55,.45],[.38,1.15],[.26,1.65]].forEach(([r,y])=>add(new T.SphereGeometry(r,14,10),SNOW,a,y,b));
-    add(new T.ConeGeometry(.06,.3,8),0xd9843f,a-Math.sign(a)*.34,1.66,b).rotation.z=Math.sign(a)*1.57;add(new T.CylinderGeometry(.17,.17,.24),0xa8493c,a,1.98,b);wall(a,b,.5)}lamp(0,.3,-4)}
+   box(.7,.5,.6,0x6e5241,0,.85,-.5);box(.9,.3,.6,0x4f7d70,0,.75,.4);box(.08,1.4,.08,0x2f3534,.6,1.2,.9);lamp(.6,2,.9);o.item=add(Cy(.09,.09,.55),0xf1e6c8,-.15,1.18,.4);lit3(mesh(Sp(.07),0,0,.36,0,o.item),0xffb85a);wall(0,0,1);
+   o.dig=pget(x,z,'dig',0);o.mound=add(Sp(1),SNOW,0,.28,0);o.mound.scale.set(1.1,.6,1.3).multiplyScalar(Math.pow(.72,o.dig));
+   if(o.dig>=3)o.mound.visible=false;o.item.visible=o.dig>=3}
+  if(type===6){for(let i=0;i<6;i++){const a=i%2?2:-2,b=(i>>1)*2.4-2.4;
+    [[.55,.45],[.38,1.15],[.26,1.65]].forEach(([r,y])=>{if(i||y<1.3)add(new T.SphereGeometry(r,14,10),SNOW,a,y,b)});
+    if(i){add(new T.ConeGeometry(.06,.3,8),0xd9843f,a-Math.sign(a)*.34,1.66,b).rotation.z=Math.sign(a)*1.57;add(new T.CylinderGeometry(.17,.17,.24),0xa8493c,a,1.98,b)}wall(a,b,.5)}
+   o.headDone=pget(x,z,'headDone',false);if(o.headDone)snowHead(o);lamp(0,.3,-4)}
   // боковая тропа от дороги: приметы, по которым понятно, что там впереди
   {const [nx,nz]=DEF.find(d=>d[0]===x&&d[1]===z)?.[3]||[x,z+16],u=nx-x,v=nz-z,l=Math.hypot(u,v),sx=-v/l,sz=u/l;o.nx=nx;o.nz=nz;
    const at=(f,side)=>[u*f+sx*side,v*f+sz*side],put=(geo,c,f,side,h)=>{const [a,b]=at(f,side);return add(geo,c,a,h,b)};
@@ -256,25 +296,27 @@ function makePoi(type,x,z,parent,solid){const g=new T.Group(),o={type,x,z,g,ligh
    if(type===0||type===5){const sm=new T.MeshBasicMaterial({color:0xaab0b0,transparent:true,opacity:.28,depthWrite:false});sm.userData.own=true;o.smoke=[];
     for(let i=0;i<7;i++){const m=add(Sp(.3),0,type?.9:0,1,type?-1.6:0);m.material=sm;m.castShadow=false;m.userData.y=m.position.y;o.smoke.push(m)}}}
   pois.push(o)}
-const bag=new T.Group();scene.add(bag);
-const carried=[[1,starGeo(),0xffe39a,.085],[4,Sp(1),0xb8453a,.04],[5,Cy(1,1,5),0xf1e6c8,.018]].map(([type,geo,c,k])=>{const m=new T.Mesh(geo,new T.MeshBasicMaterial({color:c,fog:false,depthTest:false}));m.scale.setScalar(k);m.renderOrder=9;m.userData.type=type;bag.add(m);return m});
 const RUNE_OFF=0x2f4a4e,RUNE_ON=[0xffe39a,0xff7a66,0xffb85a,0xbfe8ff];
-function carry(t){bag.position.copy(cam.position);bag.quaternion.copy(cam.quaternion);const x=-Math.min(.5,cam.aspect*.48);let n=0;carried.forEach(m=>{m.visible=wake<0&&got.has(m.userData.type);if(m.visible){m.position.set(x+n++*.11,-.33+Math.sin(t*2+n)*.006,-1);m.rotation.y=Math.sin(t+n)*.5}})}
+function carry(){slotEls.forEach(e=>e.classList.toggle('got',got.has(+e.dataset.item)))}
+function getStory(key,text){if(story.has(key))return;story.add(key);chime(659,988);carry();say(text)}
 function updatePois(p){const t=clock.elapsedTime;aurora.visible=wake>=0;auroraT.value=t;
  carry(t);
  pois.forEach(o=>{const d=Math.hypot(p.x-o.x,p.z-o.z);
-  if(o.item)o.item.visible=!got.has(o.type);
-  if(o.core&&!o.on){const have=[got.has(1),got.has(4),got.has(5),friend];o.lights.forEach((m,i)=>lit3(m,have[i>>1]?RUNE_ON[i>>1]:RUNE_OFF))}
-  if(!o.seen&&d<9){o.seen=true;say(['В тетради у костра: «Ищем смотрителя третью ночь. Видели только фонарь на севере неба»','Ёлку нарядили к его возвращению. На бирке: «Открывай, если он не успеет»','На камне выбито: «Положи в середину зиму, скатанную руками, и небо ответит»','Колодец замёрз. На вороте нацарапано: «Загадал, чтобы никто больше не плутал»','Качели качаются без ветра. На сиденье забыт красный клубок. Кот бы обрадовался','Сани смотрителя. В мешке запас свечей на одну долгую ночь. Значит, он собирался вернуться','Шесть снеговиков провожают кого-то на север. Все в одинаковых шляпах, как у него'][o.type])}
+  if(o.item){let show=!got.has(o.type);if(o.type===4&&!o.threadDown)show=false;if(o.type===5&&o.dig<3)show=false;o.item.visible=show}
+  if(o.swingItem)o.swingItem.visible=!o.threadDown&&!got.has(4);
+  if(o.core){if(o.on)o.lights.forEach(m=>lit3(m,0x9ff5dc));else{const have=[got.has(1),got.has(4),got.has(5),friend];o.lights.forEach((m,i)=>lit3(m,have[i>>1]?RUNE_ON[i>>1]:RUNE_OFF))}}
+  if(!o.seen&&d<9){o.seen=true;say(['В тетради у костра: «Ищем смотрителя третью ночь. Видели только фонарь на севере неба». У огня кто-то сидел — снег рядом примят','Ёлку нарядили к его возвращению. На бирке: «Открывай, если он не успеет». Звезда на макушке чуть покачивается','На камне выбито: «Положи в середину зиму, скатанную руками, и небо ответит»','Колодец замёрз. На вороте нацарапано: «Загадал, чтобы никто больше не плутал». Внутри темно и тихо','Качели качаются без ветра. На сиденье забыт красный клубок','Сани смотрителя занесло снегом. В мешке запас свечей на одну долгую ночь','Шесть снеговиков провожают кого-то на север. Одному не хватает головы'][o.type])}
    if(o.smoke)o.smoke.forEach((m,i)=>{const k=(t*.12+i/7)%1;m.position.y=m.userData.y+k*9;m.position.x=o.x+(o.type?.9:0)+k*k*2;m.scale.setScalar(.4+k*1.8)});
    if(!o.hinted&&!o.seen&&Math.hypot(p.x-o.nx,p.z-o.nz)<7){o.hinted=true;say(['С дороги тянет дымом. Кто-то рубил здесь дрова','В снегу блестит оброненная игрушка','Камни у обочины растут один за другим','Кто-то носил воду этой тропой','Красная нитка уходит с дороги','Здесь свернули сани. Свечи ещё не догорели','Маленькие снеговики показывают, куда идти'][o.type])}
-   if(o.swing)o.swing.rotation.x=Math.sin(t*1.6)*.35;
+   if(o.swing){const b=o.swingBoost?Math.max(0,1-(t-o.swingBoost)/2):0;o.swing.rotation.x=Math.sin(t*1.6)*.35*(1-b)+Math.sin((t-(o.swingBoost||0))*11)*.65*b}
   if(o.type===0)o.lights.forEach((m,i)=>m.scale.y=1+Math.sin(t*9+i*2)*.3);
   if(o.type===1)o.lights.forEach((m,i)=>m.scale.setScalar(.8+.4*Math.sin(t*3+i)));
   if(o.star)o.star.rotation.y=Math.atan2(p.x-o.x,p.z-o.z);
-   if(o.core){o.core.rotation.y=t;if(wake>=0&&!o.on){o.on=true;o.lights.forEach(m=>lit3(m,0x9ff5dc))}if(!o.on&&(got.size<3||!friend)&&d<4&&!o.told){o.told=true;setTimeout(()=>o.told=false,15000);say('На камне: «Сперва принеси долгую свечу из саней, нить с качелей и звезду с ёлки. Слепи и наряди того, кто дождётся вместо кота. Каждое зажжёт свои руны. Потом положи в середину зиму»')}
-   if(!o.on&&got.size>=3&&friend&&balls.some(b=>b!==held&&!b.fly&&Math.hypot(b.m.position.x-o.x,b.m.position.z-o.z)<1.3)){o.on=true;chime(392,523,659,784,1047);o.lights.forEach(m=>lit3(m,0x9ff5dc));if(wake<0){wake=t;wakeAt=[o.x,o.z];const mine=nLit,all=LAMPS.length,q=Math.min(1,mine/(all*.75));auroraP.value=.5+q*.9;
- setTimeout(()=>{if(wake>=0)say((q>=1?'Последняя запись: «Ты зажёг почти всю дорогу сам. Мне больше не страшно уходить далеко: дома есть кому светить»':q>=.35?'Последняя запись: «Часть огней твои. По ним я и нашёл поворот к дому»':'Последняя запись: «Дорога была тёмной, но круг ты всё же собрал. В другую ночь зажги побольше огней»')+' (твоих фонарей: '+mine+' из '+all+')')},17000);setTimeout(()=>say('Вдоль дорог один за другим загораются фонари'),9000)}say('Небо ответило. Смотритель не пропал: он зажигает сияние, чтобы никто не блуждал в темноте')}}
+  if(o.star&&o.starDown&&o.starDownT&&!got.has(1)){const k=Math.min(1,(t-o.starDownT)/.9),e=1-Math.pow(1-k,2);o.star.position.set(o.x+(o.starTarget.x-o.x)*k,o.starTopY+(o.starBaseY-o.starTopY)*e,o.z+(o.starTarget.z-o.z)*k)}
+  if(o.threadDown&&o.threadDownT&&!got.has(4)){const k=Math.min(1,(t-o.threadDownT)/.75);o.item.position.lerpVectors(o.threadFrom,o.threadTo,k);o.item.position.y+=Math.abs(Math.sin(k*Math.PI*2))*.18*(1-k)}
+   if(o.core){o.core.rotation.y=t;if(wake>=0&&!o.on){o.on=true;pset(o.x,o.z,'on',true);o.lights.forEach(m=>lit3(m,0x9ff5dc))}if(!o.on&&(got.size<3||!friend)&&d<4&&!o.told){o.told=true;setTimeout(()=>o.told=false,15000);say('На камне: «Сперва принеси долгую свечу из саней, нить с качелей и звезду с ёлки. Слепи и наряди того, кто дождётся вместо кота. Каждое зажжёт свои руны. Потом положи в середину зиму»')}
+   if(!o.on&&got.size>=3&&friend&&balls.some(b=>b!==held&&!b.fly&&Math.hypot(b.m.position.x-o.x,b.m.position.z-o.z)<1.3)){o.on=true;pset(o.x,o.z,'on',true);chime(392,523,659,784,1047);o.lights.forEach(m=>lit3(m,0x9ff5dc));if(wake<0){wake=t;wakeAt=[o.x,o.z];const mine=nLit,all=LAMPS.length,q=Math.min(1,mine/(all*.75));auroraP.value=.5+q*.9;
+ setTimeout(()=>{if(wake>=0)say((q>=1?'Последняя запись: «Ты зажёг почти всю дорогу сам. Мне больше не страшно уходить далеко: дома есть кому светить»':q>=.35?'Последняя запись: «Часть огней твои. По ним я и нашёл поворот к дому»':'Последняя запись: «Дорога была тёмной, но круг ты всё же собрал. В другую ночь зажги побольше огней»')+' (твоих фонарей: '+mine+' из '+all+')')},17000);setTimeout(()=>{if(wake>=0)say(q>=.75?'Сияние разгорается над всеми дорогами':'Сияние держится над кругом и ближними огнями')},9000)}say('Небо ответило. Смотритель не пропал: он зажигает сияние, чтобы никто не блуждал в темноте')}}
   if(o.type!==1)balls.slice().forEach(b=>{if(o.type===0&&b!==held&&!b.fly&&Math.hypot(b.m.position.x-o.x,b.m.position.z-o.z)<1.5){splat(b);decorate();say('Растаял у костра')}})})}
 function giftAhead(){ray.setFromCamera(mid,cam);for(const o of pois)for(const m of o.gifts){const d=m.position.clone().sub(cam.position);if(m.visible&&d.length()<4&&d.angleTo(ray.ray.direction)<.3)return{o,m}}}
 function openGift({o,m}){m.visible=false;opened.add(o.x+','+o.z+','+o.gifts.indexOf(m));sfx('cloth',.7,1.1);puff(m.position,20);
@@ -379,11 +421,11 @@ const NOTES=[[2,11,'Вешка у дома: «Кто заблудился, ид�
  [46,-12,'Та же рука, уже взрослая: «Дядя, я тогда дошла. Теперь моя очередь тебя искать. А.»'],[-56,-12,'Лента: «Зимы стали темнее. Одних фонарей мало»'],[22,-64,'Записка: «Обошла все дороги. Кота кормлю по вечерам, огонь в камине держу. А.»'],
  [-46,-60,'Дощечка: «На севере небо тёмное. Там фонарей нет. Пойду повешу»'],[10,-104,'Его рука: «Огонь, чтобы видеть. Нить, чтобы вернуться. Звезду, чтобы знали куда»'],[9,-122,'Свежая зарубка: «Дальше мне одной было страшно. Если дойдёшь, зажги за нас обоих. А.»']];
 function lore(p){
- if(wake>=0&&indoors(p)&&once('end','На столе новая запись: «Все фонари горят. Кот ушёл его встречать. Теперь этот дом и твой. А.»'))return;const near=(x,z,r)=>Math.hypot(p.x-x,p.z-z)<r;
+ if(wake>=0&&indoors(p)){const q=Math.min(1,nLit/(LAMPS.length*.75));if(once('end',nLit>=LAMPS.length?'На столе новая запись: «Все фонари горят. Кот ушёл его встречать. Теперь этот дом и твой. А.»':q>=.5?'На столе новая запись: «Многие фонари горят твоими руками. Кот скоро вернётся, а дом теперь и твой. А.»':'На столе новая запись: «Ты дошёл до круга, хоть дорога и осталась тёмной. В следующий раз зажги больше огней — и кот вернётся. А.»'))return;}const near=(x,z,r)=>Math.hypot(p.x-x,p.z-z)<r;
  if(indoors(p)){if(near(-2,-7.2,1.6))once('book','Дневник: «Каждую зиму леплю себе собеседника. С ним ночь короче»');
   else if(near(-.5,-8.8,1.4))got.size||friend||once('cat','Кот спит и ждёт. Миска полная: кто-то всё ещё приходит его кормить');
   else if(near(-1.4,-9.4,1.6))once('fire','Камин не гаснет с того самого вечера. От него можно зажечь свечу');return}
- if(lake(p.x,p.z)>.9)once('ice','Лёд на озере. Смотритель говорил, что в нём отражается даже то, чего нет на небе');
+ if(lake(p.x,p.z)>.9)once('ice','Лёд на озере. Смотритель говорил, что в нём отражается даже то, чего нет на небе. По льду можно прокатиться с разбега, а комок катится далеко');
  const c=chunks.get(Math.round(p.x/S)+','+Math.round(p.z/S));if(!c)return;
  POSTS.forEach(([x,z,t],i)=>{if(near(x,z,2.5))once('p'+i,t)});
  NOTES.forEach(([x,z,t],i)=>{if(near(x,z,3.5))once('n'+i,t)});
@@ -398,18 +440,30 @@ function notice(p,dt){const a=cam.rotation.y,ahead=(x,z)=>{const u=x-p.x,v=z-p.z
   chunks.forEach(c=>SEEN.forEach(([ks,t])=>{if(wake>=0&&ks[0]===18)return;if(ks.some(k=>c.spots[k].some(q=>ahead(q[0],q[1]))))found.push(t)}));
   if(found.length){const t=found[Math.random()*found.length|0];say(t[Math.random()*t.length|0]);lookT=16+Math.random()*14}else lookT=4}
 }
-function build(){opened.clear();got.clear();candle=false;friend=false;catT=0;catI=0;catLegs.forEach(g=>g.rotation.z=0);cat.rotation.y=0;wake=-1;cat.position.set(-.5,.22,-8.8);[...chunks.keys()].forEach(unload);stream(cam.position,true);read=new Set();lay();makeLamps()}
+function build(){opened.clear();got.clear();story.clear();poiState.clear();candle=false;friend=false;catT=0;catI=0;catLegs.forEach(g=>g.rotation.z=0);cat.rotation.y=0;wake=-1;cat.position.set(-.5,.22,-8.8);[...chunks.keys()].forEach(unload);stream(cam.position,true);read=new Set();lay();makeLamps();carry()}
 build();
 
 // комки и снеговики
 let balls=[],bits=[],held=null;
 const radius=v=>Math.min(.75,Math.cbrt(v*.75/Math.PI));
 const lump=new T.IcosahedronGeometry(1,2);{const p=lump.attributes.position,v=new T.Vector3();for(let i=0;i<p.count;i++){v.fromBufferAttribute(p,i);v.multiplyScalar(1+.045*Math.sin(v.x*7+v.y*3)*Math.sin(v.z*8-v.y*5));p.setXYZ(i,v.x,v.y,v.z)}lump.computeVertexNormals()}
-function makeBall(x,z,v){const m=mesh(lump,0xd9dbd6,x,groundY(x,z)+.2,z),b={m,v,r:radius(v),vel:new T.Vector3(),under:null,fly:false,deco:null};balls.push(b);return b}
+function makeBall(x,z,v){const m=mesh(lump,0xd9dbd6,x,groundY(x,z)+.2,z),b={m,v,r:radius(v),vel:new T.Vector3(),under:null,fly:false,slide:false,deco:null};balls.push(b);return b}
 const remove=b=>{if(held===b)held=null;scene.remove(b.m);if(b.deco)junk(b.deco);balls=balls.filter(o=>o!==b)};
 const puffGeo=new T.IcosahedronGeometry(1,0),junk=g=>{scene.remove(g);g.traverse(o=>o.geometry&&o.geometry.dispose())};
 function puff(p,n){for(let i=0;i<n;i++){const s=.05+Math.random()*.06,m=mesh(puffGeo,0xcdd0cc,p.x,p.y,p.z);m.scale.setScalar(s);bits.push({m,s,t:1,v:new T.Vector3(Math.random()*4-2,Math.random()*3,Math.random()*4-2)})}}
 function splat(b){sfx('thud',Math.max(0,1-b.m.position.distanceTo(cam.position)/18)*.7,1.1,1400);puff(b.m.position,16);deposit(b.m.position.x,b.m.position.z,b.v);drop(b);remove(b)}
+function ballHit(b,p){const t=clock.elapsedTime;
+ for(const o of pois){
+  if(o.type===1&&!o.starDown&&Math.hypot(p.x-o.x,p.z-o.z)<2.8&&p.y>o.star.position.y-2.8){
+   o.starDown=true;pset(o.x,o.z,'starDown',true);o.starDownT=t;sfx('thud',.5,1.1,1600);chime(988,1319);say('Звезда сорвалась с ёлки и упала в снег у подножия');splat(b);return true}
+  if(o.type===4&&!o.threadDown&&Math.hypot(p.x-o.x,p.z-o.z)<1.7&&p.y>groundY(o.x,o.z)&&p.y<groundY(o.x,o.z)+2.3){
+   o.threadDown=true;pset(o.x,o.z,'threadDown',true);o.threadDownT=t;o.swingBoost=t;o.swingItem.visible=false;o.item.position.copy(o.threadFrom);o.item.visible=true;sfx('thud',.45,1.1,1300);chime(659,880);say('Красный клубок сорвался с качелей и скатился в снег');splat(b);return true}
+  if(o.type===3&&Math.max(Math.abs(p.x-o.x),Math.abs(p.z-o.z))<1.5&&p.y<groundY(o.x,o.z)+3.2){
+   const gy=groundY(o.x,o.z);remove(b);puff(new T.Vector3(o.x,gy+1.1,o.z),10);sfx('cloth',.4,.8,1600);
+   if(!o.wish){o.wish=true;pset(o.x,o.z,'wish',true);o.note.visible=true;getStory('well','Записка «А.»: «Бросила сюда желание, чтобы дядя нашёл дорогу домой. Если ты читаешь это — ты на верном пути»')}
+   return true}
+ }
+ return false}
 const above=b=>balls.find(o=>o.under===b);
 function drop(b){const t=above(b);if(t){t.under=null;t.fly=true;t.vel.set(0,0,0)}}
 const level=b=>b.under?1+level(b.under):1;
@@ -455,7 +509,7 @@ function aim(){cam.updateMatrixWorld();ray.setFromCamera(mid,cam);
  let g=null;const q=new T.Vector3();for(let t=.5;t<8;t+=.12){ray.ray.at(t,q);if(q.y<=groundY(q.x,q.z)+.2){g=q;break}}
  const near5=g&&g.distanceTo(cam.position)<6;
  return{ball,snow:near5&&!indoors(g)?g:null,floor:near5&&indoors(g)?g:null}}
-function act(){const u=!held&&usable();if(u)return u[1]();const a=aim();
+function act(){const u=usable();if(u&&(!held||u[2]))return u[1]();const a=aim();
  if(!held){const gift=!a.ball&&giftAhead();if(gift)return openGift(gift);const h=a.ball;if(h&&h.under&&!above(h)&&(h.n||0)<4){if(!h.n)h.yaw=Math.atan2(cam.position.x-h.m.position.x,cam.position.z-h.m.position.z);h.n=(h.n||0)+1;sfx('cloth',.5,1.2);say(['Глаза и рот из угольков','Морковка на месте','Руки из веток','Шарф повязан. Готов!'][h.n-1]);return decorate()}
   sfx('step',.4,1.3,3500);if(a.ball){held=a.ball;drop(held);held.under=null;held.fly=false}
   else if(a.snow)held=makeBall(a.snow.x,a.snow.z,.012+(inYard(a.snow.x,a.snow.z)?scoop(a.snow.x,a.snow.z,.2)*.3:0));
@@ -472,7 +526,9 @@ function hint(){const a=aim();let t=''; if(held)t=a.ball?press+': постави
  else if(a.ball)t=a.ball.under&&!above(a.ball)&&(a.ball.n||0)<4?press+': '+['глаза','морковка','ветки-руки','шарф'][a.ball.n||0]:press+': поднять. Или толкай ногами, чтобы вырос';else if(a.snow)t=press+': слепить снежок';
  else if(Math.hypot(cam.position.x,cam.position.z+6)<2.5)t=indoors(cam.position)?'Выход там же, где вход':'Заходи, дверь откроется сама';
  if(!held&&!a.ball&&giftAhead())t=press+': открыть подарок';
- const u=!held&&usable();if(u)t=press+': '+u[0];
+ const u=usable();if(u&&(!held||u[2]))t=press+': '+u[0];
+ if(!t){const near=pois.find(o=>Math.hypot(cam.position.x-o.x,cam.position.z-o.z)<4.8);
+  if(near){if(near.type===1&&!near.starDown)t='На макушке ёлки покачивается звезда';else if(near.type===4&&!near.threadDown)t='Красный клубок качается на качелях';else if(near.type===3&&!near.wish)t='Из колодца тянет холодом';else if(near.type===6&&!near.headDone)t='Один снеговик без головы';else if(near.type===0&&!near.page)t=held&&held.r>=.42?press+': накатать снежное сиденье':'У костра примят снег'}}
   const e=document.getElementById('hint');if(e.textContent!==t)e.textContent=t;e.hidden=!t}
 let drag=null,noLock=false;
 const look=(x,y,k)=>{cam.rotation.y-=x*k;cam.rotation.x=Math.max(-1.3,Math.min(1.1,cam.rotation.x-y*k))};
@@ -481,11 +537,11 @@ document.addEventListener('pointerlockerror',()=>noLock=true);
 el.oncontextmenu=e=>e.preventDefault();
 el.onpointerdown=e=>{if(locked())return e.button===2?throwBall():act();
  drag={x:e.clientX,y:e.clientY,n:0,btn:e.button,id:e.pointerId};el.setPointerCapture(e.pointerId)};
-el.onpointermove=e=>{if(!drag||e.pointerId!==drag.id||locked())return;const x=e.clientX-drag.x,y=e.clientY-drag.y;drag.n+=Math.abs(x)+Math.abs(y);drag.x=e.clientX;drag.y=e.clientY;look(x,y,.006)};
+el.onpointermove=e=>{if(!drag||e.pointerId!==drag.id||locked())return;const x=e.clientX-drag.x,y=e.clientY-drag.y;drag.n+=Math.abs(x)+Math.abs(y);drag.x=e.clientX;drag.y=e.clientY;look(x,y,e.pointerType==='mouse'?.003:.006)};
 el.onpointerup=el.onpointercancel=e=>{if(!drag||e.pointerId!==drag.id)return;
  if(drag.n<12&&e.type==='pointerup'){if(e.pointerType==='mouse'&&!noLock&&el.requestPointerLock){try{const p=el.requestPointerLock();if(p)p.catch(()=>noLock=true)}catch(_){noLock=true}}
   else drag.btn===2?throwBall():act()}drag=null};
-addEventListener('mousemove',e=>{if(locked())look(e.movementX,e.movementY,.0024)});
+addEventListener('mousemove',e=>{if(locked())look(e.movementX,e.movementY,.0012)});
 addEventListener('keydown',e=>{keys[e.code]=1;if(e.repeat)return;if(e.code==='KeyE')act();if(e.code==='KeyF')throwBall();if(e.code==='KeyC')$('clear').click();if(e.code==='KeyN')$('new').click();if(e.code==='KeyM')toggleSound()});
 addEventListener('keyup',e=>keys[e.code]=0);addEventListener('blur',()=>{for(const k in keys)keys[k]=0});
 const joy=document.getElementById('joy'),knob=joy.firstChild;
@@ -501,17 +557,17 @@ const free=(x,z)=>Math.abs(x)<96&&z>-162&&z<52&&!blocked(x,z,.25)&&!walls.some(w
 let step=0;
 function walk(dt){const key=(a,b)=>keys[a]||keys[b]?1:0;
  let f=key('KeyW','ArrowUp')-key('KeyS','ArrowDown')+stick.f,r=key('KeyD','ArrowRight')-key('KeyA','ArrowLeft')+stick.r;
- const l=Math.max(1,Math.hypot(f,r)),sp=(key('ShiftLeft','ShiftRight')?6.5:4.2)*.8*(1-Math.min(.6,held?held.r*.7:0)),k=1-Math.exp(-dt*12);
+ const l=Math.max(1,Math.hypot(f,r)),sp=(key('ShiftLeft','ShiftRight')?6.5:4.2)*.8*(1-Math.min(.6,held?held.r*.7:0)),k=1-Math.exp(-dt*(lake(cam.position.x,cam.position.z)>.82?3:12));
  vel.f+=(f/l*sp-vel.f)*k;vel.r+=(r/l*sp-vel.r)*k;
  const a=cam.rotation.y,p=cam.position,dx=(-Math.sin(a)*vel.f+Math.cos(a)*vel.r)*dt,dz=(-Math.cos(a)*vel.f-Math.sin(a)*vel.r)*dt;
  const ox=p.x,oz=p.z;if(free(p.x+dx,p.z))p.x+=dx;if(free(p.x,p.z+dz))p.z+=dz;
- balls.forEach(b=>{if(b===held||b.fly||b.under)return;const q=b.m.position,x=q.x-p.x,z=q.z-p.z,d=Math.hypot(x,z),min=b.r+.4;if(d>=min||!d)return;
+ balls.forEach(b=>{if(b===held||b.fly||b.under||b.slide)return;const q=b.m.position,x=q.x-p.x,z=q.z-p.z,d=Math.hypot(x,z),min=b.r+.4;if(d>=min||!d)return;
   const mx=x/d*(min-d),mz=z/d*(min-d);if(above(b)||!free(q.x+mx,q.z+mz)){p.x=ox;p.z=oz;return}
   const len=Math.hypot(mx,mz)*(1-b.r*.45);q.x+=mx*(1-b.r*.45);q.z+=mz*(1-b.r*.45);p.x-=mx*b.r*.45;p.z-=mz*b.r*.45;
   b.m.rotateOnWorldAxis(new T.Vector3(mz,0,-mx).normalize(),len/b.r);
   if(!indoors(q)&&b.r<.75){b.v+=len*b.r*.25;b.r=radius(b.v);if(inYard(q.x,q.z))scoop(q.x,q.z,b.r*.8)}
   q.y=groundY(q.x,q.z)+b.r*.9;if((rolled+=len)>.55){rolled=0;sfx('step',.3,1.25-b.r*.6,3000)}});
- stream(p);sky.position.set(p.x,0,p.z);updatePois(p);lore(p);notice(p,dt);relight(clock.elapsedTime);
+ stream(p);sky.position.set(p.x,0,p.z);updatePois(p);lore(p);notice(p,dt);
   if(!friend&&balls.some(b=>b.n===4&&b.under&&inYard(b.m.position.x,b.m.position.z))){friend=true;chime(523,659,784);catI=cat.position.z>-6?2:0;catT=.01;say('Снеговик готов. Теперь дому есть кому ждать, и кот уходит на север')}
   if(catT){catT+=dt;const c=cat.position,w=CATWAY[catI];let swing=0;
    if(w){const dx=w[0]-c.x,dz=w[1]-c.z,l=Math.hypot(dx,dz)||1,v=Math.min(l,2.6*dt);c.x+=dx/l*v;c.z+=dz/l*v;c.y=groundY(c.x,c.z)+.25+(inYard(c.x,c.z)?Math.max(0,H[Math.round((c.x+6)/W*NX)+Math.round((c.z+6)/D*NZ)*(NX+1)]-.04):0)+Math.abs(Math.sin(catT*9))*.04;cat.rotation.y=Math.atan2(-dz,dx);swing=Math.sin(catT*9)*.55;if(l<.2)catI++}else cat.rotation.y=0;
@@ -553,14 +609,21 @@ const clock=new T.Clock();
  sun.position.set(cam.position.x-4,9,cam.position.z+6);sun.target.position.set(cam.position.x,0,cam.position.z);sun.target.updateMatrixWorld();
  fg.attributes.position.needsUpdate=true;
  balls.slice().forEach(b=>{if(!balls.includes(b))return;const p=b.m.position;b.m.scale.setScalar(b.r);
+  if(b.slide&&b!==held){p.addScaledVector(b.vel,dt);const gy=groundY(p.x,p.z);p.y=gy+b.r*.9;b.vel.multiplyScalar(Math.exp(-dt*.65));
+   if(lake(p.x,p.z)<.55||b.vel.length()<.45||blocked(p.x,p.z,.2)){b.slide=false;b.vel.set(0,0,0);decorate()}
+   else b.m.rotateOnWorldAxis(new T.Vector3(b.vel.z,0,-b.vel.x).normalize(),b.vel.length()*dt/b.r);
+   return}
   if(!b.fly||b===held)return;b.vel.y-=16*dt;p.addScaledVector(b.vel,dt);
+  if(ballHit(b,p))return;
   const fast=b.vel.length()>6,gy=groundY(p.x,p.z);
   if(p.y<gy+3&&blocked(p.x,p.z,.15))return splat(b);
   if(p.y<3.2&&walls.some(w=>w[2]>-19&&p.x>w[0]-.2&&p.x<w[1]+.2&&p.z>w[2]-.2&&p.z<w[3]+.2))return splat(b);
   const o=balls.find(o=>o!==b&&o!==held&&!o.fly&&o.m.position.distanceTo(p)<o.r+b.r*.8);
   if(o&&fast){if(o.under&&!above(o)){o.under=null;o.fly=true;o.vel.copy(b.vel).multiplyScalar(.25);o.n=0;decorate()}return splat(b)}
   if(o){const d=p.clone().sub(o.m.position).setY(0).normalize();p.addScaledVector(d,dt*3)}
-  if(p.y<=gy+b.r*.9){if(b.vel.length()>7)return splat(b);p.y=gy+b.r*.9;b.fly=false;decorate()}
+  if(p.y<=gy+b.r*.9){
+   if(lake(p.x,p.z)>.82&&b.vel.length()>2){p.y=gy+b.r*.9;b.fly=false;b.slide=true;b.vel.y=0;sfx('cloth',.35,1,1400);decorate();return}
+   if(b.vel.length()>7)return splat(b);p.y=gy+b.r*.9;b.fly=false;decorate()}
   if(p.y<-7)remove(b)});
  bits=bits.filter(q=>{q.t-=dt*1.4;q.v.y-=9*dt;q.m.position.addScaledVector(q.v,dt);q.m.scale.setScalar(q.s*Math.max(.01,q.t));if(q.t<=0)scene.remove(q.m);return q.t>0});
  R.render(scene,cam)})();
