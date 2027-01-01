@@ -194,7 +194,7 @@ const KINDS=[[pine(0),.2],[pine(1),.2],[pine(2),.2],[birch(1),.18],[birch(2),.18
  [merge([[Cy(.3,.36,.45),0x6e5241,0,.22,0],[Cy(.29,.29,.08),SNOW,0,.48,0]]),.3],
  [merge([[Cy(.24,.24,1.9),0x5d4438,0,.22,0,Math.PI/2],[Bx(1.5,.1,.3),SNOW,0,.47,0],[Cy(.19,.19,1.92),0xb08a62,0,.22,0,Math.PI/2]]),.4],
  [merge(fence),.2],[merge(hut),1.6,merge(win)],
- [merge([[Cy(.06,.09,2,8),0x2f3534,0,1,0],[new T.ConeGeometry(.3,.25,6),0x2f3534,0,2.35,0]]),.15,merge([[new T.SphereGeometry(.17,14,10),0xffcf7a,0,2.08,0]])],
+ [merge([[Cy(.06,.09,2,8),0x2f3534,0,1,0],[new T.ConeGeometry(.3,.25,6),0x2f3534,0,2.35,0],[Sp(.13),0x1c2730,0,2.08,0]]),.15,merge([[new T.SphereGeometry(.17,14,10),0xffcf7a,0,2.08,0]])],
  [merge([[Sp(.45),SNOW,0,.4,0],[Sp(.31),SNOW,0,1,0],[Sp(.21),SNOW,0,1.43,0],[new T.ConeGeometry(.05,.24,8).rotateX(Math.PI/2),0xd9843f,0,1.43,.34,0,0],[Cy(.14,.14,.22),0xa8493c,0,1.68,0],[Cy(.025,.025,1.3),0x5d4438,0,1.05,0,1.35]]),.45]];
 const dead=[limb([0,0,0],[.05,1.5,0],.26,.17,0x55453c),limb([.05,1.5,0],[-.05,2.8,0],.17,.06,0x55453c),tuft(-.05,2.82,0,.11)];
 for(let i=0;i<5;i++){const y=1.1+i*.34,an=i*2.4,l=1-i*.1,m=[Math.cos(an)*l*.6,y+.35,Math.sin(an)*l*.6],e=[Math.cos(an+.25)*l,y+.9,Math.sin(an+.25)*l];
@@ -207,7 +207,7 @@ const E=(x,y,z,c,px,py,pz,rz=0)=>[new T.IcosahedronGeometry(1,1).scale(x,y,z),c,
 const HW=0xcfd0c9,HP=0xb9877c,hare=[E(.18,.19,.25,HW,0,.25,-.05),E(.14,.13,.15,HW,0,.45,.18),E(.07,.05,.06,0xe4e1d8,0,.42,.3),E(.018,.016,.016,HP,0,.45,.36),E(.08,.08,.08,0xe4e1d8,0,.29,-.3)];
 [-1,1].forEach(k=>hare.push(E(.045,.17,.03,HW,k*.075,.68,.15,-k*.2),E(.022,.12,.012,HP,k*.075,.68,.18,-k*.2),E(.022,.022,.022,0x2a2624,k*.1,.49,.27),E(.08,.11,.14,HW,k*.13,.15,-.1),E(.055,.04,.12,HW,k*.13,.04,.01),E(.045,.11,.045,HW,k*.075,.12,.17),E(.05,.035,.075,HW,k*.075,.035,.2)));
 const hareGeo=merge(hare);
-KINDS.push([merge([[Cy(.06,.09,2,8),0x2f3534,0,1,0],[new T.ConeGeometry(.3,.25,6),0x2f3534,0,2.35,0]]),.12,merge([[new T.SphereGeometry(.17,14,10),0xffcf7a,0,2.08,0]])]);
+KINDS.push([merge([[Cy(.06,.09,2,8),0x2f3534,0,1,0],[new T.ConeGeometry(.3,.25,6),0x2f3534,0,2.35,0],[Sp(.13),0x1c2730,0,2.08,0]]),.12,merge([[new T.SphereGeometry(.17,14,10),0xffcf7a,0,2.08,0]])]);
 const headGeo=new T.SphereGeometry(.17,14,10).translate(0,2.08,0);
 const haloTex=(()=>{const c=document.createElement('canvas');c.width=c.height=64;const x=c.getContext('2d'),r=x.createRadialGradient(32,32,0,32,32,32);
  if(r&&r.addColorStop){r.addColorStop(0,'rgba(255,190,100,.8)');r.addColorStop(.3,'rgba(255,170,80,.25)');r.addColorStop(1,'rgba(255,160,70,0)');x.fillStyle=r}x.fillRect(0,0,64,64);return new T.CanvasTexture(c)})();
