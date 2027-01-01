@@ -207,7 +207,7 @@ const E=(x,y,z,c,px,py,pz,rz=0)=>[new T.IcosahedronGeometry(1,1).scale(x,y,z),c,
 const HW=0xcfd0c9,HP=0xb9877c,hare=[E(.18,.19,.25,HW,0,.25,-.05),E(.14,.13,.15,HW,0,.45,.18),E(.07,.05,.06,0xe4e1d8,0,.42,.3),E(.018,.016,.016,HP,0,.45,.36),E(.08,.08,.08,0xe4e1d8,0,.29,-.3)];
 [-1,1].forEach(k=>hare.push(E(.045,.17,.03,HW,k*.075,.68,.15,-k*.2),E(.022,.12,.012,HP,k*.075,.68,.18,-k*.2),E(.022,.022,.022,0x2a2624,k*.1,.49,.27),E(.08,.11,.14,HW,k*.13,.15,-.1),E(.055,.04,.12,HW,k*.13,.04,.01),E(.045,.11,.045,HW,k*.075,.12,.17),E(.05,.035,.075,HW,k*.075,.035,.2)));
 const hareGeo=merge(hare);
-KINDS.push([merge([[Cy(.06,.09,2,8),0x2f3534,0,1,0],[new T.ConeGeometry(.3,.25,6),0x2f3534,0,2.35,0],[Sp(.13),0x1c2730,0,2.08,0]]),.12,merge([[new T.SphereGeometry(.17,14,10),0xffcf7a,0,2.08,0]])]);
+KINDS.push([merge([[Cy(.06,.09,2,8),0x2f3534,0,1,0],[new T.ConeGeometry(.3,.25,6),0x2f3534,0,2.35,0]]),.12,merge([[new T.SphereGeometry(.17,14,10),0xffcf7a,0,2.08,0]])]);
 const headGeo=new T.SphereGeometry(.17,14,10).translate(0,2.08,0);
 const haloTex=(()=>{const c=document.createElement('canvas');c.width=c.height=64;const x=c.getContext('2d'),r=x.createRadialGradient(32,32,0,32,32,32);
  if(r&&r.addColorStop){r.addColorStop(0,'rgba(255,190,100,.8)');r.addColorStop(.3,'rgba(255,170,80,.25)');r.addColorStop(1,'rgba(255,160,70,0)');x.fillStyle=r}x.fillRect(0,0,64,64);return new T.CanvasTexture(c)})();
@@ -225,15 +225,16 @@ function snowHead(o){const hx=o.x-2,hz=o.z-2.4,hy=groundY(hx,hz)-.05+1.65,p=o.g;
  const c=mesh(new T.ConeGeometry(.06,.3,8),0xd9843f,hx+.34,hy+.02,hz,p);c.rotation.z=-Math.PI/2;
  [-.09,.09].forEach(k=>mesh(new T.DodecahedronGeometry(.028),0x2a2624,hx+.22,hy+.06,hz+k,p));
  mesh(new T.CylinderGeometry(.17,.17,.24),0xa8493c,hx,hy+.33,hz,p)}
-function light(l){if(l.on)return;l.on=true;dummy.position.set(l.x,l.y,l.z);dummy.rotation.y=l.ry;dummy.scale.setScalar(1);dummy.updateMatrix();heads.setMatrixAt(l.i,dummy.matrix);heads.instanceMatrix.needsUpdate=true;
+const LAMP_OFF=new T.Color(0x1c2730),LAMP_ON=new T.Color(0xffcf7a);
+function light(l){if(l.on)return;l.on=true;heads.setColorAt(l.i,LAMP_ON);heads.instanceColor.needsUpdate=true;
  halo.attributes.position.setXYZ(nLit,l.x,l.y+2.08,l.z);halo.attributes.position.needsUpdate=true;halo.setDrawRange(0,++nLit);const m=document.getElementById('msg');if(m.textContent===shown){m.textContent=shown=idle()}}
 function makeLamps(litSet){const first=!lampG;if(!first){scene.remove(lampG);const u=lampG.userData;u.posts.dispose&&u.posts.dispose();u.heads.dispose&&u.heads.dispose();u.heads.material.dispose();halo.dispose()}lampG=new T.Group();scene.add(lampG);LAMPS=[];nLit=0;
  ROADS.slice(1).forEach(([a,b])=>{const u=b[0]-a[0],v=b[1]-a[1],len=Math.hypot(u,v);for(let t=9;t<len-5;t+=18){const x=a[0]+u*t/len-v/len*1.9,z=a[1]+v*t/len+u/len*1.9;LAMPS.push({i:LAMPS.length,x,z,y:groundY(x,z)-.08,ry:hash(x,z)*6.3})}});
- const n=LAMPS.length,posts=new T.InstancedMesh(KINDS[18][0],paint,n);heads=new T.InstancedMesh(headGeo,new T.MeshBasicMaterial({color:0xffcf7a,fog:false}),n);
+ const n=LAMPS.length,posts=new T.InstancedMesh(KINDS[18][0],paint,n);heads=new T.InstancedMesh(headGeo,new T.MeshBasicMaterial({color:0xffffff,fog:false}),n);
  halo=new T.BufferGeometry();halo.setAttribute('position',new T.BufferAttribute(new Float32Array(n*3),3));halo.setDrawRange(0,0);
  const pts=new T.Points(halo,haloMat);pts.frustumCulled=posts.frustumCulled=heads.frustumCulled=false;lampG.add(posts,heads,pts);lampG.userData={posts,heads};
- LAMPS.forEach(l=>{dummy.position.set(l.x,l.y,l.z);dummy.rotation.y=l.ry;dummy.scale.setScalar(1);dummy.updateMatrix();posts.setMatrixAt(l.i,dummy.matrix);dummy.scale.setScalar(0);dummy.updateMatrix();heads.setMatrixAt(l.i,dummy.matrix);
-  if(first)walls.push([l.x-.12,l.x+.12,l.z-.12,l.z+.12]);if(litSet?litSet.has(l.i):Math.hypot(l.x,l.z)<24)light(l)})}
+ LAMPS.forEach(l=>{dummy.position.set(l.x,l.y,l.z);dummy.rotation.y=l.ry;dummy.scale.setScalar(1);dummy.updateMatrix();posts.setMatrixAt(l.i,dummy.matrix);heads.setMatrixAt(l.i,dummy.matrix);heads.setColorAt(l.i,LAMP_OFF);
+  if(first)walls.push([l.x-.12,l.x+.12,l.z-.12,l.z+.12]);if(litSet?litSet.has(l.i):Math.hypot(l.x,l.z)<24)light(l)});heads.instanceMatrix.needsUpdate=true;heads.instanceColor.needsUpdate=true}
 // по порядку зажжения: два фонаря горят с самого начала
 const LIT=['Первый твой огонёк. Ночь это заметила','Второй. Теперь есть откуда и куда идти','Третий. Руки согрелись о свечу','Четвёртый. Тени отступают от обочины',
  'Пятый. Кажется, ты знаешь это дело','Шестой. Снег вокруг стал тёплого цвета','Седьмой. Смотритель делал это каждый вечер','Восьмой. Дом уже не один светится в лесу','Девятый. Назад идти совсем не страшно',
