@@ -6,7 +6,9 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="theme-color" content="#070d18">
-<meta name="claude:search" content="Уютная 3D-песочница со снегом: снег растёт во дворике, из него можно катать комки, кидать их и лепить снеговиков. Мягкий инди-стиль, вечерние цвета.">
+<meta name="description" content="Сугроб — уютная 3D-игра от первого лица про зимнюю ночь, снеговиков и погасшие фонари.">
+<meta property="og:title" content="Сугроб">
+<meta property="og:description" content="Уютная 3D-игра от первого лица про зимнюю ночь, снеговиков и погасшие фонари.">
 <link href="https://fonts.googleapis.com/css2?family=Pangolin&display=swap" rel="stylesheet">
 <style>
 :root{box-sizing:border-box;color-scheme:dark;--ink:#fbf2e6;--paper:#33443c;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
@@ -19,15 +21,13 @@ p{margin:4px 0;opacity:.85;transition:opacity .3s}
 i{position:fixed;left:50%;top:50%;width:6px;height:6px;margin:-3px;border-radius:50%;background:#33443c;border:2px solid var(--ink);pointer-events:none}
 nav{position:fixed;right:12px;bottom:calc(env(safe-area-inset-bottom,0px) + 14px);display:flex;flex-direction:column;gap:8px;align-items:flex-end}
 button{touch-action:none;font:inherit;color:var(--ink);background:var(--paper);border:2px solid #fbf2e655;border-radius:18px;padding:9px 15px;cursor:pointer}
-b{position:fixed;left:50%;transform:translateX(-50%);background:#33443cdd;border-radius:14px;padding:6px 14px;font-weight:400}
-b{top:calc(50% + 22px);white-space:nowrap;pointer-events:none}
-kbd{font:inherit;text-align:center;border:2px solid #fbf2e655;border-radius:10px;padding:1px 8px}
+b{position:fixed;left:50%;transform:translateX(-50%);top:calc(50% + 22px);white-space:nowrap;pointer-events:none;background:#33443cdd;border-radius:14px;padding:6px 14px;font-weight:400}
 [hidden]{display:none}
 #joy{position:fixed;left:max(calc(env(safe-area-inset-left,0px) + 12px),calc(15.2vw - 56px));bottom:calc(env(safe-area-inset-bottom,0px) + clamp(40px,11vh,72px));width:108px;height:108px;border-radius:50%;background:#33443c88;border:2px solid #fbf2e655;touch-action:none;display:none}
 u{position:absolute;left:31px;top:31px;width:46px;height:46px;border-radius:50%;background:var(--ink);pointer-events:none}
 @media(pointer:coarse){#joy{display:block}}
 nav em{font-style:normal;color:var(--ink);background:var(--paper);border:2px solid #fbf2e655;border-radius:18px;padding:6px 15px}
-kbd{font:inherit;font-size:14px;border:1px solid #fbf2e677;border-bottom-width:3px;border-radius:8px;padding:0 7px;margin-left:10px}
+kbd{font:inherit;font-size:14px;text-align:center;border:1px solid #fbf2e677;border-bottom-width:3px;border-radius:8px;padding:0 7px;margin-left:10px}
 @media(pointer:coarse){nav em,kbd{display:none}}
 #hud{position:fixed;top:calc(env(safe-area-inset-top,0px) + 12px);left:calc(env(safe-area-inset-left,0px) + 12px);pointer-events:none;z-index:5}
 #items{display:flex;align-items:center;gap:8px;padding:7px 12px;border-radius:18px;background:var(--paper);border:2px solid #fbf2e655}
@@ -200,13 +200,13 @@ function snowHead(o){const hx=o.x-2,hz=o.z-2.4,hy=groundY(hx,hz)-.05+1.65,p=o.g;
  mesh(new T.CylinderGeometry(.17,.17,.24),0xa8493c,hx,hy+.33,hz,p)}
 function light(l){if(l.on)return;l.on=true;dummy.position.set(l.x,l.y,l.z);dummy.rotation.y=l.ry;dummy.scale.setScalar(1);dummy.updateMatrix();heads.setMatrixAt(l.i,dummy.matrix);heads.instanceMatrix.needsUpdate=true;
  halo.attributes.position.setXYZ(nLit,l.x+.27*Math.cos(l.ry),l.y+2.08,l.z-.27*Math.sin(l.ry));halo.attributes.position.needsUpdate=true;halo.setDrawRange(0,++nLit);const m=document.getElementById('msg');if(m.textContent===shown){m.textContent=shown=idle()}}
-function makeLamps(){const first=!lampG;if(!first){scene.remove(lampG);heads.material.dispose();halo.dispose()}lampG=new T.Group();scene.add(lampG);LAMPS=[];nLit=0;
+function makeLamps(litSet){const first=!lampG;if(!first){scene.remove(lampG);const u=lampG.userData;u.posts.dispose&&u.posts.dispose();u.heads.dispose&&u.heads.dispose();u.heads.material.dispose();halo.dispose()}lampG=new T.Group();scene.add(lampG);LAMPS=[];nLit=0;
  ROADS.slice(1).forEach(([a,b])=>{const u=b[0]-a[0],v=b[1]-a[1],len=Math.hypot(u,v);for(let t=9;t<len-5;t+=18){const x=a[0]+u*t/len-v/len*1.9,z=a[1]+v*t/len+u/len*1.9;LAMPS.push({i:LAMPS.length,x,z,y:groundY(x,z)-.08,ry:hash(x,z)*6.3})}});
  const n=LAMPS.length,posts=new T.InstancedMesh(KINDS[18][0],paint,n);heads=new T.InstancedMesh(headGeo,new T.MeshBasicMaterial({color:0xffcf7a}),n);
  halo=new T.BufferGeometry();halo.setAttribute('position',new T.BufferAttribute(new Float32Array(n*3),3));halo.setDrawRange(0,0);
- const pts=new T.Points(halo,haloMat);pts.frustumCulled=posts.frustumCulled=heads.frustumCulled=false;lampG.add(posts,heads,pts);
+ const pts=new T.Points(halo,haloMat);pts.frustumCulled=posts.frustumCulled=heads.frustumCulled=false;lampG.add(posts,heads,pts);lampG.userData={posts,heads};
  LAMPS.forEach(l=>{dummy.position.set(l.x,l.y,l.z);dummy.rotation.y=l.ry;dummy.scale.setScalar(1);dummy.updateMatrix();posts.setMatrixAt(l.i,dummy.matrix);dummy.scale.setScalar(0);dummy.updateMatrix();heads.setMatrixAt(l.i,dummy.matrix);
-  if(first)walls.push([l.x-.12,l.x+.12,l.z-.12,l.z+.12]);if(Math.hypot(l.x,l.z)<24)light(l)})}
+  if(first)walls.push([l.x-.12,l.x+.12,l.z-.12,l.z+.12]);if(litSet?litSet.has(l.i):Math.hypot(l.x,l.z)<24)light(l)})}
 // по порядку зажжения: два фонаря горят с самого начала
 const LIT=['Первый твой огонёк. Ночь это заметила','Второй. Теперь есть откуда и куда идти','Третий. Руки согрелись о свечу','Четвёртый. Тени отступают от обочины',
  'Пятый. Кажется, ты знаешь это дело','Шестой. Снег вокруг стал тёплого цвета','Седьмой. Смотритель делал это каждый вечер','Восьмой. Дом уже не один светится в лесу','Девятый. Назад идти совсем не страшно',
@@ -440,11 +440,29 @@ function notice(p,dt){const a=cam.rotation.y,ahead=(x,z)=>{const u=x-p.x,v=z-p.z
   chunks.forEach(c=>SEEN.forEach(([ks,t])=>{if(wake>=0&&ks[0]===18)return;if(ks.some(k=>c.spots[k].some(q=>ahead(q[0],q[1]))))found.push(t)}));
   if(found.length){const t=found[Math.random()*found.length|0];say(t[Math.random()*t.length|0]);lookT=16+Math.random()*14}else lookT=4}
 }
-function build(){opened.clear();got.clear();story.clear();poiState.clear();candle=false;friend=false;catT=0;catI=0;catLegs.forEach(g=>g.rotation.z=0);cat.rotation.y=0;wake=-1;cat.position.set(-.5,.22,-8.8);[...chunks.keys()].forEach(unload);stream(cam.position,true);read=new Set();lay();makeLamps();carry()}
-build();
+function build(saved){
+ opened.clear();got.clear();story.clear();poiState.clear();candle=false;friend=false;catT=0;catI=0;catLegs.forEach(g=>g.rotation.z=0);cat.rotation.y=0;wake=-1;auroraP.value=1;cat.position.set(-.5,.22,-8.8);[...chunks.keys()].forEach(unload);read=new Set();
+ if(saved){
+  for(const [k,v] of Object.entries(saved.poi||{}))poiState.set(k,v);
+  (saved.got||[]).forEach(v=>got.add(v));(saved.story||[]).forEach(v=>story.add(v));(saved.opened||[]).forEach(v=>opened.add(v));(saved.read||[]).forEach(v=>read.add(v));
+  friend=!!saved.friend;candle=!!saved.candle;
+  if(saved.wake){wake=0;wakeAt=saved.wakeAt||[0,0];if(typeof saved.auroraP==='number')auroraP.value=saved.auroraP}
+  if(friend){catT=.01;catI=0}
+ }
+ stream(cam.position,true);lay();makeLamps(saved&&saved.lit?new Set(saved.lit):null);carry();
+ if(saved&&saved.balls&&saved.balls.length){const list=saved.balls.map(s=>{const b=makeBall(s.x,s.z,s.v);b.m.position.set(s.x,s.y,s.z);b.r=s.r||radius(s.v);b.m.scale.setScalar(b.r);b.n=s.n||0;b.yaw=s.yaw||0;b.fly=!!s.fly;b.slide=!!s.slide;if(s.vel)b.vel.set(s.vel[0],s.vel[1],s.vel[2]);return b});saved.balls.forEach((s,i)=>{if(s.under>=0&&list[s.under])list[i].under=list[s.under]});decorate()}
+}
 
 // комки и снеговики
 let balls=[],bits=[],held=null;
+const SAVE_KEY='sugrob:night:v1';
+function loadSave(){try{const s=JSON.parse(localStorage.getItem(SAVE_KEY));return s&&s.v===1?s:null}catch(e){return null}}
+function snapshot(){const list=balls.filter(b=>b!==held),idx=new Map(list.map((b,i)=>[b,i]));
+ return{v:1,poi:Object.fromEntries(poiState),got:[...got],story:[...story],opened:[...opened],read:[...read],friend,candle,wake:wake>=0,wakeAt,auroraP:auroraP.value,
+  lit:LAMPS.filter(l=>l.on).map(l=>l.i),
+  balls:list.map(b=>({x:b.m.position.x,y:b.m.position.y,z:b.m.position.z,v:b.v,r:b.r,n:b.n||0,yaw:b.yaw||0,under:b.under&&idx.has(b.under)?idx.get(b.under):-1,fly:!!b.fly,slide:!!b.slide,vel:[b.vel.x,b.vel.y,b.vel.z]}))}}
+function saveGame(){try{localStorage.setItem(SAVE_KEY,JSON.stringify(snapshot()))}catch(e){}}
+function clearSave(){try{localStorage.removeItem(SAVE_KEY)}catch(e){}}
 const radius=v=>Math.min(.75,Math.cbrt(v*.75/Math.PI));
 const lump=new T.IcosahedronGeometry(1,2);{const p=lump.attributes.position,v=new T.Vector3();for(let i=0;i<p.count;i++){v.fromBufferAttribute(p,i);v.multiplyScalar(1+.045*Math.sin(v.x*7+v.y*3)*Math.sin(v.z*8-v.y*5));p.setXYZ(i,v.x,v.y,v.z)}lump.computeVertexNormals()}
 function makeBall(x,z,v){const m=mesh(lump,0xd9dbd6,x,groundY(x,z)+.2,z),b={m,v,r:radius(v),vel:new T.Vector3(),under:null,fly:false,slide:false,deco:null};balls.push(b);return b}
@@ -517,7 +535,7 @@ function act(){const u=usable();if(u&&(!held||u[2]))return u[1]();const a=aim();
  else{const b=held;let t=a.ball;const spot=a.snow||a.floor;
   if(t){while(above(t))t=above(t);if(b.r>t.r*1.05)return say('Большой на маленький не встанет');held=null;
    if(level(t)>=3){say('Четвёртый этаж не выдержал!');let c=t;const all=[b];while(c){all.push(c);c=c.under}all.forEach(o=>{o.under=null;splat(o)})}
-   else{sfx('thud',.35,1.3,900);b.under=t;if(t.n){b.n=t.n;b.yaw=t.yaw;t.n=0}if(t.n){b.n=t.n;b.yaw=t.yaw;t.n=0}b.m.position.set(t.m.position.x,t.m.position.y+(t.r+b.r)*.85,t.m.position.z);puff(b.m.position,5);if(level(b)>1)say('Привет, снеговик!')}}
+   else{sfx('thud',.35,1.3,900);b.under=t;if(t.n){b.n=t.n;b.yaw=t.yaw;t.n=0}b.m.position.set(t.m.position.x,t.m.position.y+(t.r+b.r)*.85,t.m.position.z);puff(b.m.position,5);if(level(b)>1)say('Привет, снеговик!')}}
   else if(spot){sfx('step',.45,.8,2500);held=null;b.m.position.set(spot.x,groundY(spot.x,spot.z)+b.r*.9,spot.z);puff(b.m.position,4)}
   else return throwBall()}
  decorate()}
@@ -549,7 +567,7 @@ function steer(e){const b=joy.getBoundingClientRect();let x=(e.clientX-b.left)/b
 joy.onpointerdown=e=>{joy.setPointerCapture(e.pointerId);steer(e)};joy.onpointermove=e=>{if(joy.hasPointerCapture(e.pointerId))steer(e)};
 joy.onpointerup=joy.onpointercancel=()=>{stick.f=stick.r=0;knob.style.transform=''};
 const $=id=>document.getElementById(id);
-$('new').onclick=e=>{e.currentTarget.blur();held=null;balls.slice().forEach(remove);cam.position.set(0,2.2,4.5);build();say('Новая ночь. Фонари снова ждут')};$('take').onclick=act;$('mute').onclick=e=>{e.currentTarget.blur();toggleSound()};$('throw').onclick=throwBall;
+$('new').onclick=e=>{e.currentTarget.blur();held=null;balls.slice().forEach(remove);cam.position.set(0,2.2,4.5);clearSave();build();saveGame();say('Новая ночь. Фонари снова ждут')};$('take').onclick=act;$('mute').onclick=e=>{e.currentTarget.blur();toggleSound()};$('throw').onclick=throwBall;
 $('clear').onclick=e=>{e.currentTarget.blur();held=null;balls.slice().forEach(remove);H.fill(0);say('Чисто. Сейчас опять нападает')};
 function sure(id,text){const b=$(id),f=b.onclick;let t=0;b.onclick=e=>{b.blur();if(Date.now()-t<3000){t=0;f({currentTarget:b})}else{t=Date.now();say(text)}}}
 sure('new','Начать ночь заново? Всё пропадёт. Нажми ещё раз');sure('clear','Убрать весь снег и комки? Нажми ещё раз');
@@ -597,8 +615,11 @@ const MAXH=new Float32Array(pos.count);
 for(let i=0;i<pos.count;i++){MAXH[i]=Math.max(0,limit(pos.getX(i),pos.getZ(i)));H[i]=MAXH[i]*.8}
 
 const clock=new T.Clock();
+build(loadSave());
+addEventListener('pagehide',saveGame);document.addEventListener('visibilitychange',()=>{if(document.hidden)saveGame()});
+let saveT=2;
 (function loop(){requestAnimationFrame(loop);const dt=Math.min(clock.getDelta(),.033),time=clock.elapsedTime;
- walk(dt);
+ walk(dt);if((saveT-=dt)<0){saveT=2;saveGame()}
  let moved=false;const P=pos.array;
  for(let i=0;i<pos.count;i++){const max=MAXH[i];if(H[i]<max)H[i]=Math.min(max,H[i]+dt*.006);const y=Math.fround(H[i]-.025);if(P[i*3+1]!==y){P[i*3+1]=y;moved=true}}
  if(moved){pos.needsUpdate=true;geo.computeVertexNormals()}
