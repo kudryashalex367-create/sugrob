@@ -55,7 +55,12 @@ R.setPixelRatio(Math.min(devicePixelRatio,1.5));R.shadowMap.enabled=true;R.shado
 document.body.prepend(R.domElement);
 const scene=new T.Scene(), cam=new T.PerspectiveCamera(68,1,.1,100);
 cam.rotation.order='YXZ';cam.position.set(0,2.2,4.5);cam.rotation.x=-.3;
-function resize(){R.setSize(innerWidth,innerHeight);cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix()}
+let pixel=false;
+function resize(){const w=innerWidth,h=innerHeight,cv=R.domElement;
+ if(pixel){const k=Math.max(2,Math.round(h/180));R.setPixelRatio(1);R.setSize(Math.max(160,Math.round(w/k)),Math.max(90,Math.round(h/k)),false);
+  cv.style.width=w+'px';cv.style.height=h+'px';cv.style.imageRendering='pixelated'}
+ else{R.setPixelRatio(Math.min(devicePixelRatio,1.5));R.setSize(w,h);cv.style.imageRendering=''}
+ cam.aspect=w/h;cam.updateProjectionMatrix()}
 addEventListener('resize',resize);resize();
 scene.add(new T.HemisphereLight(0x8fa9c8,0x2c2a33,.36));
 const sun=new T.DirectionalLight(0xa9c2e6,.27);sun.position.set(-4,9,6);sun.castShadow=true;
@@ -63,8 +68,6 @@ sun.shadow.mapSize.set(1024,1024);Object.assign(sun.shadow.camera,{left:-12,righ
 
 const grad=new T.DataTexture(new Uint8Array([140,140,140,190,190,190,232,232,232]),3,1,T.RGBFormat);
 grad.minFilter=grad.magFilter=T.NearestFilter;grad.needsUpdate=true;
-const gradSoft=new T.DataTexture(new Uint8Array(16*3).map((_,i)=>Math.round(140+((i/3)|0)/15*92)),16,1,T.RGBFormat);
-gradSoft.minFilter=gradSoft.magFilter=T.LinearFilter;gradSoft.needsUpdate=true;
 const mats={};
 const mat=c=>mats[c]||(mats[c]=Object.assign(new T.MeshToonMaterial({color:c,gradientMap:grad}),{flatShading:true}));
 function mesh(g,c,x=0,y=0,z=0,p=scene){const m=new T.Mesh(g,mat(c));m.position.set(x,y,z);m.castShadow=m.receiveShadow=true;p.add(m);return m}
@@ -123,9 +126,9 @@ const lamp=new T.PointLight(0xffd9a0,.5,6);lamp.position.set(.3,2.7,-7.6);scene.
 const indoors=p=>Math.abs(p.x)<2.9&&p.z<-6&&p.z>-9.9;
 
 // снег как карта высот
-const NX=80,NZ=80,W=12,D=12,H=new Float32Array((NX+1)*(NZ+1)),cell=W/NX*D/NZ;
+const NX=48,NZ=48,W=12,D=12,H=new Float32Array((NX+1)*(NZ+1)),cell=W/NX*D/NZ;
 const geo=new T.PlaneGeometry(W,D,NX,NZ);geo.rotateX(-Math.PI/2);
-const snow=new T.Mesh(geo,new T.MeshToonMaterial({color:0xa9b8c6,gradientMap:gradSoft})),pos=geo.attributes.position;snow.receiveShadow=true;scene.add(snow);
+const snow=new T.Mesh(geo,new T.MeshToonMaterial({color:0xa9b8c6,gradientMap:grad,flatShading:true})),pos=geo.attributes.position;snow.receiveShadow=true;scene.add(snow);
 const limit=(x,z)=>{const e=Math.min(W/2-Math.abs(x),D/2-Math.abs(z));return ramp(0,.9,e)*(.34+.09*Math.sin(x*2.1+z)+.07*Math.sin(z*3.3-x))};
 function near(x,z,rad,fn){for(let i=0;i<pos.count;i++){const d=Math.hypot(pos.getX(i)-x,pos.getZ(i)-z);if(d<rad)fn(i,1-(d/rad)**2)}}
 function scoop(x,z,rad){let v=0;near(x,z,rad,(i,w)=>{const t=H[i]*Math.min(1,w*2);H[i]-=t;v+=t*cell});return v}
@@ -435,30 +438,29 @@ const TS=256,mix=(c,d,t)=>{for(let i=0;i<3;i++)c[i]+=(d[i]-c[i])*t};
 function cracks(x,z){const u=x/5.5,v=z/5.5,i=Math.floor(u),j=Math.floor(v);let a=9,b=9;
  for(let m=i-1;m<=i+1;m++)for(let n=j-1;n<=j+1;n++){const d=Math.hypot(m+hash(m,n)-u,n+hash(n+5,m)-v);if(d<a){b=a;a=d}else if(d<b)b=d}return b-a}
 function paintGround(data,ox,oz,from,to){const c=[0,0,0];
- for(let j=from,k=from*TS*4;j<to;j++)for(let i=0;i<TS;i++,k+=4){const x=ox-S/2+(i+.5)*S/TS,z=oz-S/2+(j+.5)*S/TS,g=hash(i+ox*8,j+oz*8),n=noise(x*.15,z*.15),gr=(g-.5)*7;
-  c[0]=168-18*n+gr;c[1]=183-15*n+gr;c[2]=198-11*n+gr;
+ for(let j=from,k=from*TS*4;j<to;j++)for(let i=0;i<TS;i++,k+=4){const x=ox-S/2+(i+.5)*S/TS,z=oz-S/2+(j+.5)*S/TS,g=hash(i+ox*8,j+oz*8),n=noise(x*.15,z*.15),gr=(g-.5)*2;
+  c[0]=169-3*n+gr;c[1]=184-3*n+gr;c[2]=198-3*n+gr;
   const w=(noise(x*.7,z*.7)-.5)*.45,r=roadD(x,z)+w,l=lake(x,z)+w*.04;
   if(l>.45){if(l<.9)mix(c,[176,190,204],ramp(.45,.8,l));
    else{c[0]=103;c[1]=139;c[2]=161;if(noise(x*.2,z*.2+40)>.56)mix(c,[91,123,146],1);
     if(noise((x+z)*.55,(x-z)*.09)>.72)mix(c,[140,174,190],1);
     if(cracks(x,z)<.02&&noise(x*.3+9,z*.3)>.55)mix(c,[184,206,216],1);
     mix(c,[176,190,204],1-ramp(.9,.96,l))}}
-  else if(r<1.9){const edge=1-ramp(.8,1.9,r),pc=r<1?(noise(x*.8,z*.8)>.56?[142,153,168]:[155,165,180]):[169,180,193];mix(c,pc,edge*(1-.3*noise(x*1.4+3,z*1.4)))}
+  else if(r<1.9){const edge=1-ramp(.8,1.9,r),pc=r<1?(noise(x*.8,z*.8)>.56?[142,153,168]:[155,165,180]):[165,180,194];mix(c,pc,edge*(1-.3*noise(x*1.4+3,z*1.4)))}
   data[k]=c[0];data[k+1]=c[1];data[k+2]=c[2];data[k+3]=255}}
 const gmats=new Map(),paintQ=[];
 function groundMat(ox,oz,now){const key=ox/S+','+oz/S;let m=gmats.get(key);
  if(m){gmats.delete(key);gmats.set(key,m);return m}
  const cv=document.createElement('canvas');cv.width=cv.height=TS;const x=cv.getContext('2d');x.fillStyle='#95a4a5';x.fillRect(0,0,TS,TS);
- const map=new T.CanvasTexture(cv);map.anisotropy=4;m=new T.MeshToonMaterial({map,gradientMap:gradSoft});gmats.set(key,m);
+ const map=new T.CanvasTexture(cv);map.anisotropy=4;m=new T.MeshToonMaterial({map,gradientMap:grad,flatShading:true});gmats.set(key,m);
  const job={x,img:x.createImageData(TS,TS),ox,oz,row:0,map};if(now)paint1(job,TS);else paintQ.push(job);
  if(gmats.size>40)for(const [k,old] of gmats)if(k!==key&&!chunks.has(k)){gmats.delete(k);const q=paintQ.findIndex(j=>j.map===old.map);if(q>=0)paintQ.splice(q,1);old.map.dispose();old.dispose();break}
  return m}
 function paint1(j,n){const to=Math.min(TS,j.row+n);paintGround(j.img.data,j.ox,j.oz,j.row,to);j.row=to;
  if(to===TS){j.x.putImageData(j.img,0,0);j.map.needsUpdate=true}}
 function load(cx,cz,now){const g=new T.Group(),solid=[],ox=cx*S,oz=cz*S;scene.add(g);
- const geo=new T.PlaneGeometry(S,S,32,32);geo.rotateX(-Math.PI/2);geo.translate(ox,0,oz);const p=geo.attributes.position,nr=new Float32Array(p.count*3);
- for(let i=0;i<p.count;i++){const x=p.getX(i),z=p.getZ(i);p.setY(i,hAt(x,z));const e=.5,dx=(hAt(x+e,z)-hAt(x-e,z))/(2*e),dz=(hAt(x,z+e)-hAt(x,z-e))/(2*e),il=1/Math.hypot(dx,1,dz);nr[i*3]=-dx*il;nr[i*3+1]=il;nr[i*3+2]=-dz*il}
- geo.setAttribute('normal',new T.BufferAttribute(nr,3));
+ const geo=new T.PlaneGeometry(S,S,24,24);geo.rotateX(-Math.PI/2);geo.translate(ox,0,oz);const p=geo.attributes.position;
+ for(let i=0;i<p.count;i++)p.setY(i,hAt(p.getX(i),p.getZ(i)));
    const land=new T.Mesh(geo,groundMat(ox,oz,now));land.userData.ground=true;land.receiveShadow=true;g.add(land);
  
  
@@ -687,7 +689,7 @@ el.onpointerup=el.onpointercancel=e=>{if(!drag||e.pointerId!==drag.id)return;
   if(e.pointerType==='mouse'){if(!lockMouse()&&performance.now()-lockBusy>250)d.btn===2?throwBall():act()}
   else d.btn===2?throwBall():act()}};
 addEventListener('mousemove',e=>{if(locked())look(e.movementX,e.movementY,.0012)});
-addEventListener('keydown',e=>{keys[e.code]=1;if(e.repeat)return;if(e.code==='KeyE')act();if(e.code==='KeyF')throwBall();if(e.code==='KeyC')$('clear').click();if(e.code==='KeyN')$('new').click();if(e.code==='KeyM')toggleSound()});
+addEventListener('keydown',e=>{keys[e.code]=1;if(e.repeat)return;if(e.code==='KeyP'&&e.shiftKey){pixel=!pixel;resize();say(pixel?'Пиксельный рендер включён':'Пиксельный рендер выключен');e.preventDefault();return}if(e.code==='KeyE')act();if(e.code==='KeyF')throwBall();if(e.code==='KeyC')$('clear').click();if(e.code==='KeyN')$('new').click();if(e.code==='KeyM')toggleSound()});
 addEventListener('keyup',e=>keys[e.code]=0);addEventListener('blur',()=>{for(const k in keys)keys[k]=0});
 const joy=document.getElementById('joy'),knob=joy.firstChild;
 function steer(e){const b=joy.getBoundingClientRect();let x=(e.clientX-b.left)/b.width*2-1,y=(e.clientY-b.top)/b.height*2-1;const l=Math.max(1,Math.hypot(x,y));x/=l;y/=l;stick.r=x;stick.f=-y;knob.style.transform=`translate(${x*32}px,${y*32}px)`}
@@ -744,12 +746,12 @@ for(let i=0;i<pos.count;i++){MAXH[i]=Math.max(0,limit(pos.getX(i),pos.getZ(i)));
 const clock=new T.Clock();
 build(loadSave());
 addEventListener('pagehide',saveGame);document.addEventListener('visibilitychange',()=>{if(document.hidden)saveGame()});
-let saveT=2,snowN=0;
+let saveT=2;
 (function loop(){requestAnimationFrame(loop);const dt=Math.min(clock.getDelta(),.033),time=clock.elapsedTime;
  walk(dt);if((saveT-=dt)<0){saveT=2;saveGame()}
  let moved=false;const P=pos.array;
  for(let i=0;i<pos.count;i++){const max=MAXH[i];if(H[i]<max)H[i]=Math.min(max,H[i]+dt*.006);const y=Math.fround(H[i]-.04);if(P[i*3+1]!==y){P[i*3+1]=y;moved=true}}
- if(moved){pos.needsUpdate=true;if((snowN+=dt)>=.12){snowN=0;geo.computeVertexNormals()}}
+ if(moved)pos.needsUpdate=true;
  if(paintQ.length){paint1(paintQ[0],32);if(paintQ[0].row===TS)paintQ.shift()}
  for(let i=0;i<N;i++){fp[i*3+1]-=dt*(.6+i%5*.12);fp[i*3]+=Math.sin(time+i)*dt*.2;if(fp[i*3+1]<-2)fp[i*3+1]=8}
  for(let i=0;i<N;i++)if(Math.abs(fp[i*3])<3.2&&fp[i*3+2]<-5.8&&fp[i*3+1]<5.2)fp[i*3+1]=9;
